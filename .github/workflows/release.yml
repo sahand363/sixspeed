@@ -1,0 +1,33 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go vet ./...
+          mkdir dist
+          for t in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/arm64; do
+            o=${t%/*}; a=${t#*/}; ext=""; [ "$o" = windows ] && ext=.exe
+            GOOS=$o GOARCH=$a go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" -o dist/sixspeed-$o-$a$ext .
+          done
+          # Windows: a window build (no console) next to the console build
+          for a in amd64 arm64; do
+            mv dist/sixspeed-windows-$a.exe dist/sixspeed-cli-windows-$a.exe
+            GOOS=windows GOARCH=$a go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=${GITHUB_REF_NAME#v}" -o dist/sixspeed-windows-$a.exe .
+          done
+          cp ips.txt.example dist/ips.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
