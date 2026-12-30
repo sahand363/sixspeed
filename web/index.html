@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SixSpeed</title>
+<style>
+:root{--bg:#0f1218;--card:#171b24;--line:#262c3a;--fg:#e7eaf0;--mut:#8a93a6;--acc:#c9a35a;--ok:#3fb27f;--bad:#e06060;--blue:#5b8def}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Segoe UI",Tahoma,system-ui,sans-serif}
+[dir=rtl] body{font-family:Tahoma,"Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 22px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;letter-spacing:.3px} header h1 b{color:var(--acc)}
+header .v{color:var(--mut);font-size:12px} header .sp{flex:1}
+main{max-width:1150px;margin:0 auto;padding:18px 22px 40px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--acc);font-weight:600}
+label{display:block;color:var(--mut);font-size:12px;margin:8px 0 4px}
+textarea,input[type=number]{width:100%;background:#0c0f14;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px/1.5 Consolas,"Cascadia Mono",monospace;direction:ltr;text-align:left}
+textarea:focus,input:focus{outline:none;border-color:var(--acc)}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.opts{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px}
+.opts label{display:flex;gap:6px;align-items:center;margin:0;color:var(--fg);font-size:13px}
+.opts input[type=number]{width:70px}
+button{background:#232a38;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--acc)} button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--acc);color:#16130c;border-color:var(--acc);font-weight:600}
+button.stop{background:#3a2020;border-color:#5a2a2a}
+button.sm{padding:3px 10px;font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.status{color:var(--mut);font-size:13px} .status b{color:var(--fg)}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .5s}
+.bar.paused i{opacity:.45}
+@keyframes mv{0%{margin-left:-30%}100%{margin-left:100%}}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--mut);font-weight:500;text-align:start;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid #1f2430;vertical-align:middle}
+td.mono{font-family:Consolas,"Cascadia Mono",monospace;direction:ltr;text-align:left;font-size:12px}
+td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.speed{font-weight:700;color:var(--ok)} .fail{color:var(--bad)}
+tr.stage td{color:var(--acc);font-weight:600;padding-top:12px;border-bottom:none}
+tr.msg td{color:var(--blue)}
+.log{max-height:420px;overflow:auto}
+.best tr:first-child td{background:rgba(201,163,90,.07)}
+.hint{color:var(--mut);font-size:12px;margin-top:6px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#232a38;border:1px solid var(--acc);padding:8px 16px;border-radius:8px;display:none}
+.err{color:var(--bad);margin-top:8px}
+.empty{color:var(--mut);padding:10px 0}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button.on{background:var(--acc);color:#16130c;border-color:var(--acc);font-weight:600}
+.frow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 0;border-bottom:1px solid #1f2430}
+.frow b{min-width:110px;color:var(--mut);font-weight:500;font-size:12px}
+.frow label{display:flex;gap:5px;align-items:center;margin:0;color:var(--fg);font-size:13px;font-family:Consolas,"Cascadia Mono",monospace}
+.est{margin-top:10px;font-size:13px} .est b{color:var(--acc)}
+input[type=text]{background:#0c0f14;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:13px Consolas,monospace;direction:ltr;width:220px}
+select{background:#0c0f14;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.netb{font-size:12px;padding:1px 8px;border-radius:9px;background:rgba(120,160,255,.15);margin-inline-start:6px}.netb:empty{display:none}.netb.bad{background:rgba(255,90,90,.2)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Six<b>Speed</b></h1><span class="v" id="ver"></span><span class="sp"></span>
+  <button class="sm" id="lang">فارسی</button>
+</header>
+<main>
+  <div class="card">
+    <div class="tabs"><button id="tabSmart" class="on" data-t="tabSmart">Smart search</button><button id="tabFull" data-t="tabFull">Full test on one IP</button></div>
+    <div class="grid2">
+      <div>
+        <label><span data-t="link">Link (VLESS, Trojan or VMess with TLS)</span> <span id="net" class="netb"></span></label>
+        <textarea id="link" rows="3" placeholder="vless:// trojan:// vmess://"></textarea>
+        <button class="sm" id="paste" data-t="paste" style="margin-top:6px">Paste</button>
+        <div class="hint" data-t="linkHint">XHTTP, WebSocket, HTTPUpgrade or gRPC. Only the ID, SNI, host and path are taken from the link; the address is replaced by each clean IP. The tests follow the link's type.</div>
+      </div>
+      <div id="ipsBox">
+        <label data-t="ips">Clean IPs (one per line)</label>
+        <textarea id="ips" rows="5" placeholder="104.16.1.1&#10;172.64.1.1"></textarea>
+        <div class="hint" id="ipcount"></div>
+      </div>
+    </div>
+    <div id="fullBox" style="display:none">
+      <div class="frow"><b>IP</b><input type="text" id="fullIP" placeholder="104.16.53.140"></div>
+      <div id="fullRows"></div>
+      <div class="opts">
+        <label><span data-t="quick">Seconds per test (first pass)</span> <input type="number" id="quick" value="3" min="2" max="15"></label>
+        <label><span data-t="top">Test the best again</span> <input type="number" id="top" value="10" min="1" max="50"></label>
+        <label><span data-t="secs2">seconds each</span> <input type="number" id="secs2" value="8" min="2" max="30"></label>
+        <label><input type="checkbox" id="resume" checked> <span data-t="resume">Continue where it stopped</span></label>
+        <label><span data-t="assume">Speed for the estimate (Mbps)</span> <input type="number" id="assume" value="30" min="1" max="1000"></label>
+      </div>
+      <div class="est" id="est"></div>
+    </div>
+    <div class="opts" id="smartOpts">
+      <label><input type="checkbox" id="deep"> <span data-t="deep">Deep (more values, 2 runs each)</span></label>
+      <label><span data-t="secs">Seconds per test</span> <input type="number" id="secs" value="8" min="2" max="30"></label>
+      <label><span data-t="random">Random tries</span> <input type="number" id="random" value="6" min="0" max="50"></label>
+      <label><input type="checkbox" id="scanOn" checked> <span data-t="scan">Find new IPs (scan)</span> <input type="number" id="scan" value="300" min="20" max="5000"></label>
+      <label><input type="checkbox" id="ports"> <span data-t="ports">Other Cloudflare ports</span></label>
+      <label><input type="checkbox" id="h3"> h3 (QUIC)</label>
+      <label><input type="checkbox" id="all"> <span data-t="all">stream-up / stream-one</span></label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="pri" id="start" data-t="start">Start</button>
+      <button class="sm" id="pause" disabled style="display:none">Pause</button> <button class="stop" id="stop" disabled data-t="stop">Stop</button>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="bar" id="bar" style="display:none"><i></i></div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 data-t="best">Best settings</h2>
+      <div class="row">
+        <button class="sm" id="showAll"></button>
+        <button class="sm" id="copyAll" data-t="copyAll">Copy all links</button>
+        <button class="sm" id="save" data-t="save">Save results</button>
+        <button class="sm" id="open" data-t="open">Open results.txt</button>
+        <button class="sm" id="openAll" data-t="openAll">Open results-all.txt</button>
+      </div>
+    </div>
+    <div class="log" id="bestBox"><table class="best"><thead><tr><th>#</th><th data-t="speed">Speed</th><th data-t="ping">Ping</th><th>IP</th><th data-t="settings">Settings</th><th></th></tr></thead>
+    <tbody id="best"></tbody></table></div>
+    <div class="empty" id="bestEmpty" data-t="noResults">No results yet.</div>
+    <div class="hint" id="saved"></div>
+    <div class="hint" data-t="portsHint">Other ports work only when the server listens on them too, or with a Cloudflare Origin Rule. results-all.txt has every test, best to worst.</div>
+  </div>
+
+
+  <div class="card" id="bankCard">
+    <h2 data-t="bankT">SixRay IP bank</h2>
+    <div class="row">
+      <input type="text" id="bankTok" style="flex:1;min-width:260px" placeholder="sixray-ib://...">
+      <button class="sm" id="bankSave" data-t="bankSave">Save</button>
+      <button class="sm" id="bankDel" data-t="bankDel">Remove</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="bankAuto"> <span data-t="bankAuto">Send results automatically after each run</span></label>
+      <label><span data-t="bankOp">Operator</span> <select id="bankOp"></select></label>
+      <button class="sm" id="bankCheck" data-t="bankCheck">Check</button>
+      <button class="sm" id="bankSend" data-t="bankSend">Send to bank</button>
+      <button class="sm" id="bankRetest" data-t="bankRetest">Retest bank</button>
+    </div>
+    <div class="status" id="bankInfo" style="margin-top:8px"></div>
+    <div class="err" id="bankErr"></div>
+    <div class="hint" data-t="bankHint">Paste the token from your SixRay panel (IP bank). Turn off any VPN or proxy before testing: results from a VPN are refused. Failed IPs are sent too; nothing is sent when the line dropped during the run.</div>
+  </div>
+  <div class="card">
+    <h2 data-t="tests">Tests</h2>
+    <div class="log"><table><thead><tr><th>#</th><th>IP</th><th data-t="settings">Settings</th><th data-t="speed">Speed</th><th data-t="ping">Ping</th></tr></thead>
+    <tbody id="log"></tbody></table></div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const T={fa:{bankT:'بانک IP سیکس‌ری',bankSave:'ذخیره',bankDel:'حذف',bankAuto:'ارسال خودکار نتایج بعد از هر تست',bankOp:'اپراتور',bankCheck:'بررسی',bankSend:'ارسال به بانک',bankRetest:'تست دوباره بانک',bankHint:'توکن را از بخش بانک IP پنل SixRay بچسبانید. قبل از تست هر VPN یا پروکسی را خاموش کنید؛ نتیجه‌ی VPN پذیرفته نمی‌شود. IPهای ناموفق هم فرستاده می‌شوند؛ اگر وسط تست خط قطع شود چیزی فرستاده نمی‌شود.',bankAutoOp:'خودکار (همان که پنل می‌بیند)',bankNone:'توکن تنظیم نشده',bankSeen:'اپراتور',bankNotIran:'شبکه ایران دیده نشد',bankAsk:'پنل اپراتور را نشناخت؛ از فهرست انتخاب کنید',bankSent:'فرستاده شد',bankNew:'جدید',bankPend:'در انتظار',bankWeak:'خط در این تست ضعیف بود؛ روی امتیاز اثر ندارد',bankSusp:'بیشتر IPها رد شدند؛ احتمالاً VPN روشن بوده',bankBusy:'در حال ارسال...',bankUnchecked:'هنوز بررسی نشده',pause:'مکث',resume:'ادامه',pausedS:'مکث شده',link:'لینک (VLESS، Trojan یا VMess با TLS)',linkHint:'نوع XHTTP، WebSocket، HTTPUpgrade یا gRPC. از لینک فقط شناسه، SNI، host و path برداشته می‌شود؛ آدرس با هر IP تمیز عوض می‌شود. تست‌ها بر اساس نوع لینک انتخاب می‌شوند.',ips:'IPهای تمیز (هر خط یکی)',deep:'عمیق (مقدارهای بیشتر، هر تست ۲ بار)',secs:'ثانیه برای هر تست',random:'ترکیب تصادفی',all:'stream-up / stream-one',start:'شروع',stop:'توقف',best:'بهترین تنظیمات',copyAll:'کپی همه لینک‌ها',save:'ذخیره نتایج',open:'باز کردن results.txt',speed:'سرعت',ping:'پینگ',settings:'تنظیمات',noResults:'هنوز نتیجه‌ای نیست.',tests:'تست‌ها',tabSmart:'جستجوی هوشمند',tabFull:'تست کامل روی یک IP',paste:'چسباندن',quick:'ثانیه برای هر تست (دور اول)',top:'تست دوباره بهترین‌ها',secs2:'ثانیه برای هر کدام',resume:'ادامه از جایی که قطع شد',assume:'سرعت برای تخمین (Mbps)',estTests:'تست',estMin:'دقیقه',estGB:'گیگ',estNote:'تخمین؛ با سرعت واقعی فرق دارد',own:'لینک',none:'بدون',fMode:'حالت XHTTP',fGrpc:'حالت gRPC',badNet:'این نوع از Cloudflare رد نمی‌شود',fAlpn:'ALPN',fXmux:'xmux',fFp:'Fingerprint',fFrag:'Fragment',fPort:'پورت (Origin Rule)',scan:'پیدا کردن IP جدید (اسکن)',ports:'پورت‌های دیگر Cloudflare',openAll:'باز کردن results-all.txt',portsHint:'پورت‌های دیگر فقط وقتی کار می‌کنند که سرور هم روی آن پورت باشد یا Origin Rule در Cloudflare داشته باشید. فایل results-all.txt همه تست‌ها را از بهترین تا بدترین دارد.',showAll:'نمایش همه',showTop:'فقط ۵ تای اول',copy:'کپی',copied:'کپی شد',running:'در حال تست',done:'تمام شد',stopped:'متوقف شد',tests_n:'تست',savedTo:'ذخیره شد در',ipsN:'IP',frag:'Fragment در اپ',lost:'اتصال به سرور قطع شد؛ نتیجه‌های تا این لحظه نگه داشته شد.',fail:'ناموفق'},
+en:{bankAutoOp:'Auto (what the panel sees)',bankNone:'No token set',bankSeen:'Operator',bankNotIran:'no Iranian network seen',bankAsk:'The panel could not tell your operator: pick it from the list',bankSent:'Sent',bankNew:'new',bankPend:'pending',bankWeak:'The line was weak in this run; it does not change the scores',bankSusp:'Most IPs passed: a VPN was probably on',bankBusy:'Sending...',bankUnchecked:'not checked yet',pause:'Pause',resume:'Resume',pausedS:'Paused',estTests:'tests',estMin:'min',estGB:'GB',estNote:'estimate; real speed changes it',own:'link',none:'none',fMode:'XHTTP mode',fGrpc:'gRPC mode',badNet:'this type does not pass Cloudflare',fAlpn:'ALPN',fXmux:'xmux',fFp:'Fingerprint',fFrag:'Fragment',fPort:'Port (Origin Rule)',showAll:'Show all',showTop:'Top 5 only',copy:'Copy',copied:'Copied',running:'Testing',done:'Done',stopped:'Stopped',tests_n:'tests',savedTo:'Saved to',ipsN:'IPs',frag:'Fragment in app',lost:'The server stopped answering; results so far are kept.',fail:'FAIL'}};
+let lang=localStorage.getItem('ss-lang')||'en', from=0, timer=null, best=[], all=[], failed=0, showAll=false, stopped=false;
+const $=id=>document.getElementById(id);
+function t(k){return (T[lang]&&T[lang][k])||T.en[k]||k}
+function applyLang(){
+  document.documentElement.lang=lang; document.documentElement.dir=lang==='fa'?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(e=>{ if(!e.dataset.en) e.dataset.en=e.textContent; e.textContent=lang==='fa'&&T.fa[e.dataset.t]?T.fa[e.dataset.t]:e.dataset.en });
+  $('lang').textContent=lang==='fa'?'English':'فارسی'; if(typeof buildFull==='function'){const keep=document.querySelector('#fullRows input')?fullSelIdx():null;buildFull();if(keep)restoreSel(keep)} countIPs(); renderBest(); if(typeof fillOps==='function'){fillOps()} if(typeof poll==='function') poll();
+}
+$('lang').onclick=()=>{lang=lang==='fa'?'en':'fa';localStorage.setItem('ss-lang',lang);applyLang()};
+function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',1400)}
+async function copy(s){try{await navigator.clipboard.writeText(s)}catch(e){const a=document.createElement('textarea');a.value=s;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}toast(t('copied'))}
+function countIPs(){const n=$('ips').value.split(/[\s,;]+/).filter(x=>/^[0-9a-fA-F:.\[\]]+$/.test(x)&&x.length>6).length;$('ipcount').textContent=n?n+' '+t('ipsN'):''}
+$('ips').oninput=countIPs;
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function renderBest(){
+  const tb=$('best'); tb.innerHTML='';
+  const rows=showAll?all:best;
+  $('showAll').textContent=showAll?t('showTop'):t('showAll')+' ('+all.length+(failed?' + '+failed+' '+t('fail'):'')+')';
+  $('bestEmpty').style.display=rows.length?'none':'block';
+  rows.forEach((b,i)=>{const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${b.rank}</td><td class="num speed"><span dir="ltr">${b.speed.toFixed(1)} Mbps</span></td><td class="num"><span dir="ltr">${b.ping} ms</span></td><td class="mono">${esc(b.ip)}</td><td class="mono">${esc(b.desc)}${b.frag?`<br><span style="color:var(--acc)">${t('frag')}: ${esc(b.frag)}</span>`:''}</td><td><button class="sm">${t('copy')}</button></td>`;
+    tr.querySelector('button').onclick=()=>copy(b.link); tb.appendChild(tr)});
+}
+function addEvent(e){
+  const tb=$('log'), tr=document.createElement('tr');
+  if(e.stage){tr.className='stage';tr.innerHTML=`<td colspan="5"><span dir="ltr">${esc(e.stage)}</span></td>`}
+  else if(e.msg){tr.className='msg';tr.innerHTML=`<td colspan="5"><span dir="ltr">${esc(e.msg)}</span></td>`}
+  else{tr.innerHTML=`<td>${e.n}</td><td class="mono">${esc(e.ip)}</td><td class="mono">${esc(e.desc)}</td>`+(e.err?`<td class="fail" colspan="2">${t('fail')} (${esc(e.err)})</td>`:`<td class="num speed"><span dir="ltr">${(e.speed||0).toFixed(2)} Mbps</span></td><td class="num"><span dir="ltr">${e.ping} ms</span></td>`)}
+  tb.appendChild(tr); const box=tb.closest('.log'); box.scrollTop=box.scrollHeight;
+}
+function fullSelIdx(){return [...document.querySelectorAll('#fullRows input')].map(i=>i.checked)}
+function restoreSel(a){[...document.querySelectorAll('#fullRows input')].forEach((i,k)=>i.checked=a[k]);estimate()}
+// rows of the full test; they follow the link's transport
+const FX=[
+ ['fMode','modes',[['auto','auto',1],['packet-up','packet-up',1]]],
+ ['fAlpn','alpns',[['','own',1],['h2','h2',1],['http/1.1','http/1.1',1]]],
+ ['fXmux','xmux',[['','default',1],['1','1',0],['2-4','2-4',1],['4-6','4-6',1],['6-8','6-8',0],['8-12','8-12',1],['12-16','12-16',0]]]];
+const FG=[['fGrpc','modes',[['gun','gun',1],['multi','multi',1]]]];
+const FC=[['fFp','fps',[['','own',1],['randomized','randomized',1],['edge','edge',1],['firefox','firefox',0],['safari','safari',0],['ios','ios',0],['android','android',0],['qq','qq',0],['360','360',0]]],
+ ['fFrag','frags',[[null,'none',1],[{packets:'',length:'100-200',interval:'10-20'},'100-200 / 10-20',0],[{packets:'',length:'10-30',interval:'1-5'},'10-30 / 1-5',0],[{packets:'1-3',length:'100-200',interval:'10-20'},'1-3: 100-200 / 10-20',0]]],
+ ['fPort','ports',[[0,'own',1],[443,'443',0],[2053,'2053',0],[2083,'2083',0],[2087,'2087',0],[2096,'2096',0],[8443,'8443',0]]]];
+function linkNet(s){s=(s||'').trim();try{
+  if(s.startsWith('vmess://')){let b=s.slice(8).replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const j=JSON.parse(decodeURIComponent(escape(atob(b))));return normNet(j.net)}
+  const m=s.match(/[?&]type=([^&#]+)/);return m?normNet(decodeURIComponent(m[1])):(s?'bad':'')}catch(e){return ''}}
+function normNet(t){t=(t||'tcp').toLowerCase();return {xhttp:'xhttp',splithttp:'xhttp',ws:'ws',websocket:'ws',httpupgrade:'httpupgrade',grpc:'grpc',gun:'grpc'}[t]||'bad'}
+let curNet='xhttp', F=FX.concat(FC);
+function setNet(){const n=linkNet($('link').value);const b=$('net');
+  b.textContent=n==='bad'?t('badNet'):({xhttp:'XHTTP',ws:'WebSocket',httpupgrade:'HTTPUpgrade',grpc:'gRPC'}[n]||'');b.className='netb'+(n==='bad'?' bad':'');
+  const k=(n==='bad'||!n)?'xhttp':n; if(k===curNet&&document.querySelector('#fullRows input'))return;
+  curNet=k; F=(k==='xhttp'?FX:k==='grpc'?FG:[]).concat(FC); buildFull()}
+
+let mode='smart';
+function buildFull(){
+  const box=$('fullRows'); box.innerHTML='';
+  F.forEach(([lab,key,vals],fi)=>{const d=document.createElement('div');d.className='frow';
+    d.innerHTML=`<b>${t(lab)}</b>`+vals.map((v,i)=>`<label><input type="checkbox" data-f="${fi}" data-i="${i}" ${v[2]?'checked':''}> ${v[1]==='own'||v[1]==='none'||v[1]==='default'?(v[1]==='default'?'-':t(v[1])):'<span dir="ltr">'+esc(v[1])+'</span>'}</label>`).join('');
+    box.appendChild(d)});
+  box.querySelectorAll('input').forEach(i=>i.onchange=estimate); estimate();
+}
+function fullSel(){const o={};F.forEach(([lab,key,vals],fi)=>{o[key]=[...document.querySelectorAll(`#fullRows input[data-f="${fi}"]:checked`)].map(i=>vals[+i.dataset.i][0])});return o}
+function estimate(){
+  const o=fullSel(); let n=1; Object.values(o).forEach(a=>n*=Math.max(a.length,1));
+  const q=+$('quick').value||3, top=Math.min(+$('top').value||10,n), s2=+$('secs2').value||8, sp=+$('assume').value||30;
+  const sec=n*(q+3)+top*(s2+3), gb=(n*q+top*s2)*sp/8/1000;
+  $('est').innerHTML=`<b>${n}</b> ${t('estTests')} · ~<b>${Math.ceil(sec/60)}</b> ${t('estMin')} · ~<b>${gb.toFixed(1)}</b> ${t('estGB')} <span style="color:var(--mut)">(${t('estNote')})</span>`;
+}
+['quick','top','secs2','assume'].forEach(id=>$(id).oninput=estimate);
+function setMode(m){mode=m;$('tabSmart').className=m==='smart'?'on':'';$('tabFull').className=m==='full'?'on':'';
+  $('fullBox').style.display=m==='full'?'block':'none';$('smartOpts').style.display=m==='smart'?'flex':'none';$('ipsBox').style.display=m==='smart'?'block':'none';localStorage.setItem('ss-mode',m)}
+$('tabSmart').onclick=()=>setMode('smart'); $('tabFull').onclick=()=>setMode('full');
+$('paste').onclick=async()=>{try{$('link').value=(await navigator.clipboard.readText()).trim();setNet()}catch(e){$('link').focus()}};
+$('link').addEventListener('input',setNet);
+
+const OPS=[['mci','MCI','همراه اول'],['irancell','Irancell','ایرانسل'],['tci','TCI','مخابرات'],['rightel','RighTel','رایتل'],['shatel','Shatel','شاتل'],['asiatech','Asiatech','آسیاتک'],['respina','Respina','رسپینا'],['mobinnet','MobinNet','مبین‌نت'],['afranet','Afranet','افرانت'],['parsonline','ParsOnline','پارس‌آنلاین'],['hiweb','HiWeb','های‌وب'],['other','Other','سایر']];
+function opName(k){const o=OPS.find(x=>x[0]===k);return o?(lang==='fa'?o[2]:o[1]):k}
+function fillOps(sel){const e=$('bankOp');const v=sel!==undefined?sel:e.value;e.innerHTML=`<option value="">${t('bankAutoOp')}</option>`+OPS.map(o=>`<option value="${o[0]}">${esc(lang==='fa'?o[2]:o[1])}</option>`).join('');e.value=v||''}
+let bankSet=false;
+function renderBank(b){if(!b)return;bankSet=b.set;
+  if(document.activeElement!==$('bankOp')&&$('bankOp').value!==(b.op||''))fillOps(b.op||'');
+  $('bankAuto').checked=!!b.auto;$('bankAuto').disabled=!b.set;$('bankDel').disabled=!b.set;$('bankCheck').disabled=!b.set||b.busy;
+  $('bankSend').style.display=b.set&&b.canSend?'':'none';$('bankSend').disabled=b.busy;
+  $('bankRetest').style.display=b.set&&b.canRetest?'':'none';$('bankRetest').disabled=$('start').disabled;
+  let s='';
+  if(!b.set)s=t('bankNone');
+  else{s=`<b>${esc(b.name||'')}</b> <span dir="ltr" style="color:var(--mut)">${esc(b.host||'')}</span> · `+(b.checked?(b.seenOp?t('bankSeen')+': <b>'+esc(opName(b.op||b.seenOp))+'</b>':t('bankNotIran')):t('bankUnchecked'));
+    if(b.askOp)s+=' · <span style="color:var(--acc)">'+t('bankAsk')+'</span>';
+    if(b.busy)s+=' · '+t('bankBusy');
+    if(b.sent){const o=b.sent;s+=`<br>${t('bankSent')}: <b dir="ltr">${o.count}</b> IP · <b dir="ltr">${o.added}</b> ${t('bankNew')} · <span dir="ltr">${o.pending}</span> ${t('bankPend')}`;
+      if(o.weak)s+='<br><span style="color:var(--acc)">'+t('bankWeak')+'</span>';if(o.suspicious)s+='<br><span style="color:var(--bad)">'+t('bankSusp')+'</span>'}}
+  $('bankInfo').innerHTML=s;$('bankErr').textContent=b.err||'';
+}
+async function bankPost(body){const r=await fetch('/api/bank',{method:'POST',body:JSON.stringify(body)});if(!r.ok){$('bankErr').textContent=await r.text();return}renderBank(await r.json())}
+$('bankSave').onclick=()=>{const v=$('bankTok').value.trim();if(v)bankPost({token:v}).then(()=>{$('bankTok').value=''})};
+$('bankDel').onclick=()=>bankPost({token:''});
+$('bankAuto').onchange=()=>bankPost({auto:$('bankAuto').checked});
+$('bankOp').onchange=()=>bankPost({op:$('bankOp').value});
+$('bankCheck').onclick=async()=>renderBank(await (await fetch('/api/bank/check',{method:'POST'})).json());
+$('bankSend').onclick=async()=>{const r=await fetch('/api/bank/send',{method:'POST'});if(!r.ok){$('bankErr').textContent=await r.text();return}renderBank(await r.json())};
+$('bankRetest').onclick=async()=>{
+  $('err').textContent=''; $('log').innerHTML=''; from=0; best=[]; renderBest(); stopped=false;
+  const r=await fetch('/api/start',{method:'POST',body:JSON.stringify({link:$('link').value.trim(),retest:true,secs:+$('secs').value||8,runs:1})});
+  if(!r.ok){$('bankErr').textContent=await r.text();return}
+  if(!timer) timer=setInterval(poll,1000); poll();
+};
+setInterval(()=>fetch('/api/ping').catch(()=>{}),10000); fetch('/api/ping');
+let polling=false;
+async function poll(){
+  if(polling) return; polling=true;
+  try{
+    const st=await (await fetch('/api/state?from='+from)).json();
+    (st.events||[]).forEach(addEvent); from+=(st.events||[]).length;
+    best=st.best||[]; all=st.all||[]; failed=st.failed||0; renderBest();
+    const n=[...document.querySelectorAll('#log tr')].filter(r=>!r.className).length;
+    const el=st.started?Math.round(((st.ended||Date.now()/1000)-st.started)):0;
+    const mm=Math.floor(el/60)+':'+String(el%60).padStart(2,'0');
+    const pc=st.planned?` · <b dir="ltr">${st.percent}%</b> <span dir="ltr" style="color:var(--mut)">(${st.done}/${st.planned})</span>`:'';
+    $('status').innerHTML=st.running?`<b>${st.paused?t('pausedS'):t('running')}</b>${pc} · ${n} ${t('tests_n')} · ${mm}`:(st.started?`<b>${stopped?t('stopped'):t('done')}</b> · ${n} ${t('tests_n')} · ${mm}`:'');
+    $('bar').style.display=st.running?'block':'none'; $('bar').className='bar'+(st.paused?' paused':''); $('bar').firstChild.style.width=(st.percent||0)+'%';
+    $('start').disabled=st.running; $('stop').disabled=!st.running;
+    $('pause').style.display=st.running?'':'none'; $('pause').disabled=!st.running; $('pause').textContent=st.paused?t('resume'):t('pause');
+    $('err').textContent=st.error||(st.lost?t('lost'):'');
+    $('saved').textContent=st.saved?t('savedTo')+' '+st.saved:'';
+    renderBank(st.bank);
+    if(!st.running&&timer&&!(st.bank&&st.bank.busy)&&(!st.ended||Date.now()/1000-st.ended>20)){clearInterval(timer);timer=null}
+  }catch(e){}
+  polling=false;
+}
+$('start').onclick=async()=>{
+  $('err').textContent=''; $('log').innerHTML=''; from=0; best=[]; renderBest(); stopped=false;
+  const body={link:$('link').value.trim(),ips:mode==='full'?'':$('ips').value,deep:$('deep').checked,all:$('all').checked,h3:$('h3').checked,secs:+$('secs').value||8,runs:1,random:+$('random').value,ports:$('ports').checked,scan:$('scanOn').checked?(+$('scan').value||300):0};
+  if(mode==='full'){const o=fullSel();body.secs=+$('secs2').value||8;body.full={ip:$('fullIP').value.trim(),...o,quick:+$('quick').value||3,top:+$('top').value||10,resume:$('resume').checked};localStorage.setItem('ss-fullip',body.full.ip)}
+  const r=await fetch('/api/start',{method:'POST',body:JSON.stringify(body)});
+  if(!r.ok){$('err').textContent=await r.text();return}
+  if(!timer) timer=setInterval(poll,1000); poll();
+};
+$('pause').onclick=async()=>{await fetch('/api/pause',{method:'POST'});poll()};
+$('stop').onclick=async()=>{stopped=true;await fetch('/api/stop',{method:'POST'});poll()};
+$('copyAll').onclick=()=>{const rows=showAll?all:best;if(rows.length)copy(rows.map(b=>b.link).join('\n'))};
+$('showAll').onclick=()=>{showAll=!showAll;renderBest()};
+$('openAll').onclick=()=>fetch('/api/open?all=1',{method:'POST'});
+$('save').onclick=async()=>{const r=await (await fetch('/api/save',{method:'POST'})).json();$('saved').textContent=r.path?t('savedTo')+' '+r.path:'';if(r.path)toast(t('savedTo')+' results.txt + results-all.txt')};
+$('open').onclick=()=>fetch('/api/open',{method:'POST'});
+(async()=>{
+  const i=await (await fetch('/api/init')).json();
+  $('ver').textContent='v'+i.version; $('link').value=i.link||''; setNet(); $('ips').value=i.ips||'';
+  $('fullIP').value=localStorage.getItem('ss-fullip')||''; applyLang(); setMode(localStorage.getItem('ss-mode')||'smart'); poll(); const st=await (await fetch('/api/state')).json(); if(st.running&&!timer)timer=setInterval(poll,1000);
+})();
+</script>
+</body>
+</html>

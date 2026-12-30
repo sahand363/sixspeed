@@ -1,0 +1,329 @@
+package main
+
+// Sending test results to a SixRay panel's clean-IP bank.
+// The panel gives a one-line token: sixray-ib://<base64url JSON {u,k,fp,n}>.
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"runtime"
+	"sort"
+	"strings"
+	"time"
+)
+
+const bankPrefix = "sixray-ib://"
+
+var bankOps = []string{"mci", "irancell", "tci", "rightel", "shatel", "asiatech", "respina", "mobinnet", "afranet", "parsonline", "hiweb", "other"}
+
+type bankToken struct {
+	U  string `json:"u"`
+	K  string `json:"k"`
+	FP string `json:"fp"`
+	N  string `json:"n"`
+}
+
+// bankConfig is saved next to the program as bank.json.
+type bankConfig struct {
+	Token string `json:"token"`
+	Op    string `json:"op"`   // operator the user picked ("" = what the panel sees)
+	Auto  bool   `json:"auto"` // send after every run
+}
+
+func bankPath() string { return joinPath(exeDir(), "bank.json") }
+
+func loadBank() bankConfig {
+	c := bankConfig{Auto: true}
+	if b, err := os.ReadFile(bankPath()); err == nil {
+		_ = json.Unmarshal(b, &c)
+	}
+	return c
+}
+
+func saveBank(c bankConfig) error {
+	b, _ := json.MarshalIndent(c, "", "  ")
+	return os.WriteFile(bankPath(), b, 0o600)
+}
+
+func parseBankToken(s string) (*bankToken, error) {
+	s = strings.TrimSpace(s)
+	if !strings.HasPrefix(s, bankPrefix) {
+		return nil, errors.New("the token must start with " + bankPrefix)
+	}
+	raw := strings.TrimRight(s[len(bankPrefix):], "=")
+	b, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil {
+		if b, err = base64.RawStdEncoding.DecodeString(raw); err != nil {
+			return nil, errors.New("token is damaged (copy the whole line again)")
+		}
+	}
+	var t bankToken
+	if json.Unmarshal(b, &t) != nil || t.U == "" || t.K == "" {
+		return nil, errors.New("token is damaged (copy the whole line again)")
+	}
+	u, err := url.Parse(t.U)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return nil, errors.New("token has a bad address")
+	}
+	t.U = strings.TrimRight(t.U, "/")
+	t.FP = strings.ToLower(strings.ReplaceAll(t.FP, ":", ""))
+	return &t, nil
+}
+
+// client: with fp set, only the panel's own certificate is accepted
+// (no CA or hostname check, the panel often has a self-signed cert).
+func (t *bankToken) client() *http.Client {
+	tr := &http.Transport{Proxy: nil, TLSHandshakeTimeout: 10 * time.Second,
+		DialContext: (&net.Dialer{Timeout: 10 * time.Second}).DialContext}
+	if t.FP != "" {
+		want := t.FP
+		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true,
+			VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
+				if len(raw) == 0 {
+					return errors.New("no certificate")
+				}
+				h := sha256.Sum256(raw[0])
+				if hex.EncodeToString(h[:]) != want {
+					return errors.New("panel certificate does not match the token (wrong server?)")
+				}
+				return nil
+			}}
+	}
+	return &http.Client{Transport: tr, Timeout: 20 * time.Second}
+}
+
+type bankError struct {
+	Code int
+	Msg  string
+}
+
+func (e *bankError) Error() string { return e.Msg }
+
+func (t *bankToken) do(method, path string, body any, out any) error {
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, err := http.NewRequest(method, t.U+path, rd)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+t.K)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := t.client().Do(req)
+	if err != nil {
+		return fmt.Errorf("panel not reachable: %s", shortErr(err))
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != 200 {
+		var e struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(data, &e)
+		msg := map[int]string{
+			401: "token not valid (revoked or wrong)",
+			403: "the panel did not see an Iranian network (VPN or proxy on?)",
+			404: "upload address not found (old token?)",
+			422: "VPN is on: turn it off and run the test again",
+			429: "upload limit reached (try later or tomorrow)",
+		}[resp.StatusCode]
+		if e.Error != "" {
+			msg = e.Error
+		}
+		if msg == "" {
+			msg = fmt.Sprintf("panel answered %d", resp.StatusCode)
+		}
+		return &bankError{resp.StatusCode, msg}
+	}
+	if out != nil {
+		return json.Unmarshal(data, out)
+	}
+	return nil
+}
+
+type bankHello struct {
+	OK        bool   `json:"ok"`
+	Name      string `json:"name"`
+	Op        string `json:"op"`
+	Iran      bool   `json:"iran"`
+	CanRetest bool   `json:"canRetest"`
+	Version   string `json:"version"`
+}
+
+func (t *bankToken) hello(op string) (*bankHello, error) {
+	var h bankHello
+	err := t.do("GET", "/hello?op="+url.QueryEscape(op), nil, &h)
+	return &h, err
+}
+
+type bankItem struct {
+	IP     string  `json:"ip"`
+	Port   int     `json:"port"`
+	Mbps   float64 `json:"mbps"`
+	PingMs float64 `json:"pingMs"`
+}
+
+func (t *bankToken) list(op string) ([]bankItem, error) {
+	var l struct {
+		Op  string     `json:"op"`
+		IPs []bankItem `json:"ips"`
+	}
+	err := t.do("GET", "/list?op="+url.QueryEscape(op), nil, &l)
+	return l.IPs, err
+}
+
+type bankResult struct {
+	IP     string  `json:"ip"`
+	Port   int     `json:"port"`
+	PingMs float64 `json:"pingMs"`
+	Mbps   float64 `json:"mbps"`
+	Loss   float64 `json:"loss"`
+	OK     bool    `json:"ok"`
+}
+
+type bankUpload struct {
+	V       int          `json:"v"`
+	Op      string       `json:"op"`
+	VPN     bool         `json:"vpn"`
+	Scanned int          `json:"scanned"`
+	Passed  int          `json:"passed"`
+	Ref     *bankResult  `json:"ref,omitempty"`
+	Results []bankResult `json:"results"`
+}
+
+type bankOutcome struct {
+	OK         bool   `json:"ok"`
+	Op         string `json:"op"`
+	Session    string `json:"session"`
+	Count      int    `json:"count"`
+	Added      int    `json:"added"`
+	Pending    int    `json:"pending"`
+	Weak       bool   `json:"weak"`
+	Suspicious bool   `json:"suspicious"`
+}
+
+func (t *bankToken) upload(u *bankUpload) (*bankOutcome, error) {
+	var o bankOutcome
+	err := t.do("POST", "/upload", u, &o)
+	return &o, err
+}
+
+// bankResults: one row per IP and port, its best working test; ok=false
+// when no test of it worked. loss is the share of its tests that failed.
+func bankResults(l *Link, list []Combo, skipKey string) []bankResult {
+	type agg struct {
+		r         bankResult
+		n, failed int
+	}
+	m := map[string]*agg{}
+	var order []string
+	for _, c := range list {
+		if c.Err == "stopped" || net.ParseIP(c.IP).To4() == nil {
+			continue
+		}
+		p := c.port(l)
+		k := fmt.Sprintf("%s:%d", c.IP, p)
+		if k == skipKey {
+			continue
+		}
+		a := m[k]
+		if a == nil {
+			a = &agg{r: bankResult{IP: c.IP, Port: p}}
+			m[k] = a
+			order = append(order, k)
+		}
+		a.n++
+		if c.Err != "" {
+			a.failed++
+			continue
+		}
+		if !a.r.OK || c.Speed > a.r.Mbps {
+			a.r.OK, a.r.Mbps, a.r.PingMs = true, round2(c.Speed), float64(c.Ping.Milliseconds())
+		}
+	}
+	out := make([]bankResult, 0, len(order))
+	for _, k := range order {
+		a := m[k]
+		a.r.Loss = round2(float64(a.failed) / float64(a.n))
+		out = append(out, a.r)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].OK != out[j].OK {
+			return out[i].OK
+		}
+		return out[i].Mbps > out[j].Mbps
+	})
+	if len(out) > 30 {
+		out = out[:30]
+	}
+	return out
+}
+
+func round2(f float64) float64 { return float64(int(f*100+0.5)) / 100 }
+
+// vpnOn: a VPN-like interface is up, or (Windows) a system proxy is set.
+func vpnOn() (bool, string) {
+	ifs, err := net.Interfaces()
+	if err == nil {
+		for _, i := range ifs {
+			if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
+				continue
+			}
+			n := strings.ToLower(i.Name)
+			vpn := false
+			for _, p := range []string{"tun", "tap", "wg", "ppp", "ipsec", "wintun", "wireguard", "openvpn", "nordlynx", "proton", "outline", "v2ray", "clash", "sing", "hiddify", "warp", "zerotier"} {
+				if strings.HasPrefix(n, p) || (len(p) > 3 && strings.Contains(n, p)) {
+					vpn = true
+				}
+			}
+			if !vpn {
+				continue
+			}
+			// macOS keeps empty utun interfaces; count only ones with an IPv4
+			addrs, _ := i.Addrs()
+			for _, a := range addrs {
+				if ipn, ok := a.(*net.IPNet); ok && ipn.IP.To4() != nil && !ipn.IP.IsLinkLocalUnicast() {
+					return true, i.Name
+				}
+			}
+		}
+	}
+	if runtime.GOOS == "windows" {
+		out, err := exec.Command("reg", "query", `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`, "/v", "ProxyEnable").Output()
+		if err == nil && strings.Contains(string(out), "0x1") {
+			return true, "system proxy"
+		}
+	}
+	for _, e := range []string{"HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"} {
+		if os.Getenv(e) != "" {
+			return true, e
+		}
+	}
+	return false, ""
+}
+
+func validBankOp(s string) bool {
+	for _, o := range bankOps {
+		if o == s {
+			return true
+		}
+	}
+	return false
+}
