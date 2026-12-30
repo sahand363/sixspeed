@@ -190,16 +190,52 @@ func (t *bankToken) list(op string) ([]bankItem, error) {
 }
 
 type bankResult struct {
-	IP     string  `json:"ip"`
-	Port   int     `json:"port"`
-	PingMs float64 `json:"pingMs"`
-	Mbps   float64 `json:"mbps"`
-	Loss   float64 `json:"loss"`
-	OK     bool    `json:"ok"`
+	IP     string   `json:"ip"`
+	Port   int      `json:"port"`
+	PingMs float64  `json:"pingMs"`
+	Mbps   float64  `json:"mbps"`
+	Loss   float64  `json:"loss"`
+	OK     bool     `json:"ok"`
+	Cfg    *bankCfg `json:"cfg,omitempty"` // settings of its best test (ok only)
+}
+
+// bankCfg: the client settings the best test of an IP used, with the
+// link's own values filled in, so the panel can hand them out as they are.
+type bankCfg struct {
+	Mode string    `json:"mode,omitempty"` // xhttp: auto, packet-up, ...; grpc: gun, multi
+	ALPN string    `json:"alpn,omitempty"`
+	FP   string    `json:"fp,omitempty"`
+	Xmux string    `json:"xmux,omitempty"` // xhttp maxConnections, e.g. "16-32"; "" = Xray default
+	Frag *bankFrag `json:"frag,omitempty"`
+}
+
+type bankFrag struct {
+	Packets  string `json:"packets"`
+	Length   string `json:"length"`
+	Interval string `json:"interval"`
+}
+
+func comboCfg(l *Link, c Combo) *bankCfg {
+	g := &bankCfg{Mode: c.Mode, ALPN: c.ALPN, FP: c.FP, Xmux: c.Xmux}
+	if g.Mode == "" && l.Net != "ws" && l.Net != "httpupgrade" {
+		g.Mode = l.Mode
+	}
+	if g.ALPN == "" {
+		g.ALPN = l.ALPN
+	}
+	if g.FP == "" {
+		g.FP = l.FP
+	}
+	if c.Frag != nil {
+		g.Frag = &bankFrag{Packets: c.Frag.packets(), Length: c.Frag.Length, Interval: c.Frag.Interval}
+	}
+	return g
 }
 
 type bankUpload struct {
 	V       int          `json:"v"`
+	Net     string       `json:"net,omitempty"`  // link type: xhttp, ws, httpupgrade, grpc
+	Host    string       `json:"host,omitempty"` // link SNI, tells which inbound the settings are for
 	Op      string       `json:"op"`
 	VPN     bool         `json:"vpn"`
 	Scanned int          `json:"scanned"`
@@ -256,6 +292,7 @@ func bankResults(l *Link, list []Combo, skipKey string) []bankResult {
 		}
 		if !a.r.OK || c.Speed > a.r.Mbps {
 			a.r.OK, a.r.Mbps, a.r.PingMs = true, round2(c.Speed), float64(c.Ping.Milliseconds())
+			a.r.Cfg = comboCfg(l, c)
 		}
 	}
 	out := make([]bankResult, 0, len(order))

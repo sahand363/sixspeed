@@ -61,6 +61,9 @@ func TestBankTokenAndPin(t *testing.T) {
 	if len(res) != 2 || !res[0].OK || res[0].Mbps != 30 || res[0].Loss != 0.33 || res[1].OK {
 		t.Fatalf("results %+v", res)
 	}
+	if c := res[0].Cfg; c == nil || c.FP != "firefox" || res[1].Cfg != nil {
+		t.Fatalf("cfg %+v", res[0].Cfg)
+	}
 	o, err := tk.upload(&bankUpload{V: 1, Op: "mci", Scanned: 300, Passed: 20, Results: res})
 	if err != nil || o.Added != 1 || got.Scanned != 300 || len(got.Results) != 2 {
 		t.Fatalf("upload %+v %v %+v", o, err, got)

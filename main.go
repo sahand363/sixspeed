@@ -35,23 +35,23 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-var version = "0.6.0"
+var version = "0.6.1"
 
 // ---------- link ----------
 
 // Link: a vless://, trojan:// or vmess:// link with TLS over a transport
 // that passes Cloudflare (XHTTP, WebSocket, HTTPUpgrade, gRPC).
 type Link struct {
-	Proto  string // vless, trojan, vmess
-	Net    string // xhttp, ws, httpupgrade, grpc
-	UUID   string // vless/vmess id, trojan password
+	Proto                                                   string // vless, trojan, vmess
+	Net                                                     string // xhttp, ws, httpupgrade, grpc
+	UUID                                                    string // vless/vmess id, trojan password
 	Host, SNI, HostHdr, Path, FP, Mode, ALPN, Extra, Remark string
-	Scy    string // vmess cipher
-	Enc    string // vless encryption (none, or mlkem768x25519plus...)
-	Fixed  string // a setting of the link SixSpeed had to change
-	Port   int
-	Q      url.Values
-	VM     map[string]any // the vmess JSON, kept for rebuilding links
+	Scy                                                     string // vmess cipher
+	Enc                                                     string // vless encryption (none, or mlkem768x25519plus...)
+	Fixed                                                   string // a setting of the link SixSpeed had to change
+	Port                                                    int
+	Q                                                       url.Values
+	VM                                                      map[string]any // the vmess JSON, kept for rebuilding links
 }
 
 func normNet(t string) string {
@@ -608,10 +608,10 @@ type Runner struct {
 	dmu   sync.Mutex // guards done (the window reads it while a search runs)
 	fails int
 	// progress and pause
-	Done, Planned atomic.Int64
-	paused        atomic.Bool
-	Lost  bool // the tunnel stopped answering and did not come back
-	Scanned, Passed int // random IPs scanned, how many answered (for the bank)
+	Done, Planned   atomic.Int64
+	paused          atomic.Bool
+	Lost            bool // the tunnel stopped answering and did not come back
+	Scanned, Passed int  // random IPs scanned, how many answered (for the bank)
 }
 
 func (r *Runner) stopped() bool { return r.stop.Load() }

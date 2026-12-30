@@ -227,7 +227,7 @@ func (b *bankUI) send(r *Runner) {
 	if !ok {
 		return
 	}
-	u := &bankUpload{V: 1, Op: b.opFor(h.Op), Scanned: r.Scanned, Passed: r.Passed, Ref: ref, Results: res}
+	u := &bankUpload{V: 1, Net: r.L.Net, Host: r.L.SNI, Op: b.opFor(h.Op), Scanned: r.Scanned, Passed: r.Passed, Ref: ref, Results: res}
 	o, err := t.upload(u)
 	b.set(func(s *bankState) {
 		s.CanSend = err != nil

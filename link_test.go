@@ -12,14 +12,14 @@ import (
 func vm(js string) string { return "vmess://" + base64.StdEncoding.EncodeToString([]byte(js)) }
 
 var testLinks = map[string]string{
-	"vless-xhttp":  "vless://e8e5c8ed-f73c-4f51-a084-ad7fce3e2621@a.example.com:2053?encryption=none&fp=chrome&host=a.example.com&mode=auto&path=%2Fp&security=tls&sni=a.example.com&type=xhttp#x",
-	"vless-ws":     "vless://e8e5c8ed-f73c-4f51-a084-ad7fce3e2621@a.example.com:443?encryption=none&host=a.example.com&path=%2Fws%3Fed%3D2048&security=tls&sni=a.example.com&type=ws#w",
-	"vless-hu":     "vless://e8e5c8ed-f73c-4f51-a084-ad7fce3e2621@a.example.com:443?encryption=none&host=a.example.com&path=%2Fhu&security=tls&type=httpupgrade",
-	"vless-grpc":   "vless://e8e5c8ed-f73c-4f51-a084-ad7fce3e2621@a.example.com:443?encryption=none&serviceName=svc&mode=multi&security=tls&sni=a.example.com&type=grpc",
-	"trojan-ws":    "trojan://p%40ss@a.example.com:443?host=a.example.com&path=%2Ft&security=tls&type=ws#t",
-	"trojan-grpc":  "trojan://pass@a.example.com:2083?serviceName=g&security=tls&sni=a.example.com&type=grpc",
-	"vmess-ws":     vm(`{"v":"2","ps":"vm","add":"a.example.com","port":"443","id":"e8e5c8ed-f73c-4f51-a084-ad7fce3e2621","aid":"0","scy":"auto","net":"ws","type":"none","host":"a.example.com","path":"/vm","tls":"tls","sni":"a.example.com"}`),
-	"vmess-grpc":   vm(`{"v":"2","ps":"vg","add":"a.example.com","port":443,"id":"e8e5c8ed-f73c-4f51-a084-ad7fce3e2621","net":"grpc","type":"gun","path":"svc","tls":"tls"}`),
+	"vless-xhttp": "vless://e8e5c8ed-f73c-4f51-a084-ad7fce3e2621@a.example.com:2053?encryption=none&fp=chrome&host=a.example.com&mode=auto&path=%2Fp&security=tls&sni=a.example.com&type=xhttp#x",
+	"vless-ws":    "vless://e8e5c8ed-f73c-4f51-a084-ad7fce3e2621@a.example.com:443?encryption=none&host=a.example.com&path=%2Fws%3Fed%3D2048&security=tls&sni=a.example.com&type=ws#w",
+	"vless-hu":    "vless://e8e5c8ed-f73c-4f51-a084-ad7fce3e2621@a.example.com:443?encryption=none&host=a.example.com&path=%2Fhu&security=tls&type=httpupgrade",
+	"vless-grpc":  "vless://e8e5c8ed-f73c-4f51-a084-ad7fce3e2621@a.example.com:443?encryption=none&serviceName=svc&mode=multi&security=tls&sni=a.example.com&type=grpc",
+	"trojan-ws":   "trojan://p%40ss@a.example.com:443?host=a.example.com&path=%2Ft&security=tls&type=ws#t",
+	"trojan-grpc": "trojan://pass@a.example.com:2083?serviceName=g&security=tls&sni=a.example.com&type=grpc",
+	"vmess-ws":    vm(`{"v":"2","ps":"vm","add":"a.example.com","port":"443","id":"e8e5c8ed-f73c-4f51-a084-ad7fce3e2621","aid":"0","scy":"auto","net":"ws","type":"none","host":"a.example.com","path":"/vm","tls":"tls","sni":"a.example.com"}`),
+	"vmess-grpc":  vm(`{"v":"2","ps":"vg","add":"a.example.com","port":443,"id":"e8e5c8ed-f73c-4f51-a084-ad7fce3e2621","net":"grpc","type":"gun","path":"svc","tls":"tls"}`),
 }
 
 func TestLinksLoadInXray(t *testing.T) {
