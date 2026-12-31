@@ -187,7 +187,7 @@ func (s *uiServer) start(req startReq) error {
 		case o.Full != nil:
 			top = r.full(o.Full, max(o.Secs, 2))
 		default:
-			top = r.search(ips, o.Random, o.Scan)
+			top = r.search(ips, o.Random, o.Scan, o.Tune)
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -221,6 +221,7 @@ func serveUI() {
 		w.Write(b)
 	})
 	s.bankRoutes(mux)
+	rangesHandlers(mux, func() bool { s.mu.Lock(); defer s.mu.Unlock(); return s.st.Running })
 	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.seen = time.Now()

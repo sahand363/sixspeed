@@ -57,6 +57,9 @@ input[type=text]{background:#0c0f14;color:var(--fg);border:1px solid var(--line)
 select{background:#0c0f14;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit}
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
 .netb{font-size:12px;padding:1px 8px;border-radius:9px;background:rgba(120,160,255,.15);margin-inline-start:6px}.netb:empty{display:none}.netb.bad{background:rgba(255,90,90,.2)}
+.rg td{padding:4px 8px}.rg tr.par td{background:#1b2130;font-weight:600}.rg tr.kid td:first-child{padding-inline-start:26px}
+.rbar{display:inline-block;width:120px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;vertical-align:middle}.rbar i{display:block;height:100%;background:var(--blue)}
+.rg tr.off td{opacity:.45}.rg .tog{cursor:pointer;color:var(--mut);user-select:none}
 </style>
 </head>
 <body>
@@ -93,14 +96,16 @@ select{background:#0c0f14;color:var(--fg);border:1px solid var(--line);border-ra
       <div class="est" id="est"></div>
     </div>
     <div class="opts" id="smartOpts">
+      <label><input type="checkbox" id="tune"> <span data-t="tune">Also search settings on the best IP</span></label>
       <label><input type="checkbox" id="deep"> <span data-t="deep">Deep (more values, 2 runs each)</span></label>
       <label><span data-t="secs">Seconds per test</span> <input type="number" id="secs" value="8" min="2" max="30"></label>
       <label><span data-t="random">Random tries</span> <input type="number" id="random" value="6" min="0" max="50"></label>
-      <label><input type="checkbox" id="scanOn" checked> <span data-t="scan">Find new IPs (scan)</span> <input type="number" id="scan" value="300" min="20" max="5000"></label>
+      <label><input type="checkbox" id="scanOn" checked> <span data-t="scan">Find new IPs (scan)</span> <input type="number" id="scan" value="1000" min="20" max="5000"></label>
       <label><input type="checkbox" id="ports"> <span data-t="ports">Other Cloudflare ports</span></label>
       <label><input type="checkbox" id="h3"> h3 (QUIC)</label>
       <label><input type="checkbox" id="all"> <span data-t="all">stream-up / stream-one</span></label>
     </div>
+    <div class="hint" id="tuneHint" data-t="tuneHint">Without it, only IPs are tested, all with your link's own settings: the time goes to finding more clean IPs. To try settings on one IP, use the "Full test on one IP" tab.</div>
     <div class="row" style="margin-top:14px">
       <button class="pri" id="start" data-t="start">Start</button>
       <button class="sm" id="pause" disabled style="display:none">Pause</button> <button class="stop" id="stop" disabled data-t="stop">Stop</button>
@@ -129,6 +134,18 @@ select{background:#0c0f14;color:var(--fg);border:1px solid var(--line);border-ra
   </div>
 
 
+  <div class="card" id="rangeCard">
+    <div class="row"><h2 data-t="rgT" style="margin:0;flex:1">Cloudflare ranges</h2>
+      <button class="sm" id="rgShow" data-t="rgShow">Show</button>
+      <button class="sm" id="rgReload" data-t="rgReload">Refresh</button>
+      <button class="sm" id="rgResetAll" data-t="rgResetAll">Scan all again</button></div>
+    <div class="status" id="rgSum" style="margin-top:6px"></div>
+    <div id="rgBox" style="display:none;margin-top:8px">
+      <table class="rg"><thead><tr><th></th><th data-t="rgRange">Range</th><th data-t="rgTotal">Addresses</th><th data-t="rgScanned">Scanned</th><th></th><th data-t="rgClean">Clean</th><th></th></tr></thead><tbody id="rgRows"></tbody></table>
+      <div class="hint" data-t="rgHint">Tick the ranges the scan may use. A scan picks random addresses from the ticked ranges and never repeats an address already scanned; "Scan again" lets it pick that range's addresses again. Clean = worked through the tunnel in a scan.</div>
+    </div>
+    <div class="err" id="rgErr"></div>
+  </div>
   <div class="card" id="bankCard">
     <h2 data-t="bankT">SixRay IP bank</h2>
     <div class="row">
@@ -155,15 +172,15 @@ select{background:#0c0f14;color:var(--fg);border:1px solid var(--line);border-ra
 </main>
 <div class="toast" id="toast"></div>
 <script>
-const T={fa:{bankT:'بانک IP سیکس‌ری',bankSave:'ذخیره',bankDel:'حذف',bankAuto:'ارسال خودکار نتایج بعد از هر تست',bankOp:'اپراتور',bankCheck:'بررسی',bankSend:'ارسال به بانک',bankRetest:'تست دوباره بانک',bankHint:'توکن را از بخش بانک IP پنل SixRay بچسبانید. قبل از تست هر VPN یا پروکسی را خاموش کنید؛ نتیجه‌ی VPN پذیرفته نمی‌شود. IPهای ناموفق هم فرستاده می‌شوند؛ اگر وسط تست خط قطع شود چیزی فرستاده نمی‌شود.',bankAutoOp:'خودکار (همان که پنل می‌بیند)',bankNone:'توکن تنظیم نشده',bankSeen:'اپراتور',bankNotIran:'شبکه ایران دیده نشد',bankAsk:'پنل اپراتور را نشناخت؛ از فهرست انتخاب کنید',bankSent:'فرستاده شد',bankNew:'جدید',bankPend:'در انتظار',bankWeak:'خط در این تست ضعیف بود؛ روی امتیاز اثر ندارد',bankSusp:'بیشتر IPها رد شدند؛ احتمالاً VPN روشن بوده',bankBusy:'در حال ارسال...',bankUnchecked:'هنوز بررسی نشده',pause:'مکث',resume:'ادامه',pausedS:'مکث شده',link:'لینک (VLESS، Trojan یا VMess با TLS)',linkHint:'نوع XHTTP، WebSocket، HTTPUpgrade یا gRPC. از لینک فقط شناسه، SNI، host و path برداشته می‌شود؛ آدرس با هر IP تمیز عوض می‌شود. تست‌ها بر اساس نوع لینک انتخاب می‌شوند.',ips:'IPهای تمیز (هر خط یکی)',deep:'عمیق (مقدارهای بیشتر، هر تست ۲ بار)',secs:'ثانیه برای هر تست',random:'ترکیب تصادفی',all:'stream-up / stream-one',start:'شروع',stop:'توقف',best:'بهترین تنظیمات',copyAll:'کپی همه لینک‌ها',save:'ذخیره نتایج',open:'باز کردن results.txt',speed:'سرعت',ping:'پینگ',settings:'تنظیمات',noResults:'هنوز نتیجه‌ای نیست.',tests:'تست‌ها',tabSmart:'جستجوی هوشمند',tabFull:'تست کامل روی یک IP',paste:'چسباندن',quick:'ثانیه برای هر تست (دور اول)',top:'تست دوباره بهترین‌ها',secs2:'ثانیه برای هر کدام',resume:'ادامه از جایی که قطع شد',assume:'سرعت برای تخمین (Mbps)',estTests:'تست',estMin:'دقیقه',estGB:'گیگ',estNote:'تخمین؛ با سرعت واقعی فرق دارد',own:'لینک',none:'بدون',fMode:'حالت XHTTP',fGrpc:'حالت gRPC',badNet:'این نوع از Cloudflare رد نمی‌شود',fAlpn:'ALPN',fXmux:'xmux',fFp:'Fingerprint',fFrag:'Fragment',fPort:'پورت (Origin Rule)',scan:'پیدا کردن IP جدید (اسکن)',ports:'پورت‌های دیگر Cloudflare',openAll:'باز کردن results-all.txt',portsHint:'پورت‌های دیگر فقط وقتی کار می‌کنند که سرور هم روی آن پورت باشد یا Origin Rule در Cloudflare داشته باشید. فایل results-all.txt همه تست‌ها را از بهترین تا بدترین دارد.',showAll:'نمایش همه',showTop:'فقط ۵ تای اول',copy:'کپی',copied:'کپی شد',running:'در حال تست',done:'تمام شد',stopped:'متوقف شد',tests_n:'تست',savedTo:'ذخیره شد در',ipsN:'IP',frag:'Fragment در اپ',lost:'اتصال به سرور قطع شد؛ نتیجه‌های تا این لحظه نگه داشته شد.',fail:'ناموفق'},
-en:{bankAutoOp:'Auto (what the panel sees)',bankNone:'No token set',bankSeen:'Operator',bankNotIran:'no Iranian network seen',bankAsk:'The panel could not tell your operator: pick it from the list',bankSent:'Sent',bankNew:'new',bankPend:'pending',bankWeak:'The line was weak in this run; it does not change the scores',bankSusp:'Most IPs passed: a VPN was probably on',bankBusy:'Sending...',bankUnchecked:'not checked yet',pause:'Pause',resume:'Resume',pausedS:'Paused',estTests:'tests',estMin:'min',estGB:'GB',estNote:'estimate; real speed changes it',own:'link',none:'none',fMode:'XHTTP mode',fGrpc:'gRPC mode',badNet:'this type does not pass Cloudflare',fAlpn:'ALPN',fXmux:'xmux',fFp:'Fingerprint',fFrag:'Fragment',fPort:'Port (Origin Rule)',showAll:'Show all',showTop:'Top 5 only',copy:'Copy',copied:'Copied',running:'Testing',done:'Done',stopped:'Stopped',tests_n:'tests',savedTo:'Saved to',ipsN:'IPs',frag:'Fragment in app',lost:'The server stopped answering; results so far are kept.',fail:'FAIL'}};
+const T={fa:{rgT:'رنج‌های Cloudflare',rgShow:'نمایش',rgHide:'بستن',rgReload:'به‌روزرسانی',rgResetAll:'اسکن دوباره همه',rgRange:'رنج',rgTotal:'آدرس',rgScanned:'اسکن‌شده',rgClean:'تمیز',rgAgain:'اسکن دوباره',rgHint:'رنج‌هایی که اسکن از آن‌ها آدرس بردارد را تیک بزنید. اسکن از رنج‌های تیک‌خورده آدرس تصادفی برمی‌دارد و آدرسی را که قبلاً اسکن شده تکرار نمی‌کند؛ «اسکن دوباره» آدرس‌های آن رنج را دوباره قابل انتخاب می‌کند. تمیز = در اسکن از تونل جواب داده.',rgSumT:'اسکن‌شده',rgOf:'از',rgOnN:'رنج فعال',rgCleanN:'تمیز',rgSure:'همه‌ی آدرس‌های اسکن‌شده دوباره قابل انتخاب شوند؟',rgBusy:'صبر کنید تست تمام شود',tune:'جستجوی تنظیمات هم روی بهترین IP',tuneHint:'اگر تیک نخورد فقط IPها تست می‌شوند، همه با تنظیمات خود لینک؛ وقت صرف پیدا کردن IP تمیز بیشتر می‌شود. برای تست تنظیمات مختلف روی یک IP از تب «تست کامل روی یک IP» استفاده کنید.',bankT:'بانک IP سیکس‌ری',bankSave:'ذخیره',bankDel:'حذف',bankAuto:'ارسال خودکار نتایج بعد از هر تست',bankOp:'اپراتور',bankCheck:'بررسی',bankSend:'ارسال به بانک',bankRetest:'تست دوباره بانک',bankHint:'توکن را از بخش بانک IP پنل SixRay بچسبانید. قبل از تست هر VPN یا پروکسی را خاموش کنید؛ نتیجه‌ی VPN پذیرفته نمی‌شود. IPهای ناموفق هم فرستاده می‌شوند؛ اگر وسط تست خط قطع شود چیزی فرستاده نمی‌شود.',bankAutoOp:'خودکار (همان که پنل می‌بیند)',bankNone:'توکن تنظیم نشده',bankSeen:'اپراتور',bankNotIran:'شبکه ایران دیده نشد',bankAsk:'پنل اپراتور را نشناخت؛ از فهرست انتخاب کنید',bankSent:'فرستاده شد',bankNew:'جدید',bankPend:'در انتظار',bankWeak:'خط در این تست ضعیف بود؛ روی امتیاز اثر ندارد',bankSusp:'بیشتر IPها رد شدند؛ احتمالاً VPN روشن بوده',bankBusy:'در حال ارسال...',bankUnchecked:'هنوز بررسی نشده',pause:'مکث',resume:'ادامه',pausedS:'مکث شده',link:'لینک (VLESS، Trojan یا VMess با TLS)',linkHint:'نوع XHTTP، WebSocket، HTTPUpgrade یا gRPC. از لینک فقط شناسه، SNI، host و path برداشته می‌شود؛ آدرس با هر IP تمیز عوض می‌شود. تست‌ها بر اساس نوع لینک انتخاب می‌شوند.',ips:'IPهای تمیز (هر خط یکی)',deep:'عمیق (مقدارهای بیشتر، هر تست ۲ بار)',secs:'ثانیه برای هر تست',random:'ترکیب تصادفی',all:'stream-up / stream-one',start:'شروع',stop:'توقف',best:'بهترین تنظیمات',copyAll:'کپی همه لینک‌ها',save:'ذخیره نتایج',open:'باز کردن results.txt',speed:'سرعت',ping:'پینگ',settings:'تنظیمات',noResults:'هنوز نتیجه‌ای نیست.',tests:'تست‌ها',tabSmart:'جستجوی هوشمند',tabFull:'تست کامل روی یک IP',paste:'چسباندن',quick:'ثانیه برای هر تست (دور اول)',top:'تست دوباره بهترین‌ها',secs2:'ثانیه برای هر کدام',resume:'ادامه از جایی که قطع شد',assume:'سرعت برای تخمین (Mbps)',estTests:'تست',estMin:'دقیقه',estGB:'گیگ',estNote:'تخمین؛ با سرعت واقعی فرق دارد',own:'لینک',none:'بدون',fMode:'حالت XHTTP',fGrpc:'حالت gRPC',badNet:'این نوع از Cloudflare رد نمی‌شود',fAlpn:'ALPN',fXmux:'xmux',fFp:'Fingerprint',fFrag:'Fragment',fPort:'پورت (Origin Rule)',scan:'پیدا کردن IP جدید (اسکن)',ports:'پورت‌های دیگر Cloudflare',openAll:'باز کردن results-all.txt',portsHint:'پورت‌های دیگر فقط وقتی کار می‌کنند که سرور هم روی آن پورت باشد یا Origin Rule در Cloudflare داشته باشید. فایل results-all.txt همه تست‌ها را از بهترین تا بدترین دارد.',showAll:'نمایش همه',showTop:'فقط ۵ تای اول',copy:'کپی',copied:'کپی شد',running:'در حال تست',done:'تمام شد',stopped:'متوقف شد',tests_n:'تست',savedTo:'ذخیره شد در',ipsN:'IP',frag:'Fragment در اپ',lost:'اتصال به سرور قطع شد؛ نتیجه‌های تا این لحظه نگه داشته شد.',fail:'ناموفق'},
+en:{rgShow:'Show',rgHide:'Hide',rgAgain:'Scan again',rgSumT:'Scanned',rgOf:'of',rgOnN:'ranges on',rgCleanN:'clean',rgSure:'Let the scan pick every scanned address again?',rgBusy:'Wait until the test ends',bankAutoOp:'Auto (what the panel sees)',bankNone:'No token set',bankSeen:'Operator',bankNotIran:'no Iranian network seen',bankAsk:'The panel could not tell your operator: pick it from the list',bankSent:'Sent',bankNew:'new',bankPend:'pending',bankWeak:'The line was weak in this run; it does not change the scores',bankSusp:'Most IPs passed: a VPN was probably on',bankBusy:'Sending...',bankUnchecked:'not checked yet',pause:'Pause',resume:'Resume',pausedS:'Paused',estTests:'tests',estMin:'min',estGB:'GB',estNote:'estimate; real speed changes it',own:'link',none:'none',fMode:'XHTTP mode',fGrpc:'gRPC mode',badNet:'this type does not pass Cloudflare',fAlpn:'ALPN',fXmux:'xmux',fFp:'Fingerprint',fFrag:'Fragment',fPort:'Port (Origin Rule)',showAll:'Show all',showTop:'Top 5 only',copy:'Copy',copied:'Copied',running:'Testing',done:'Done',stopped:'Stopped',tests_n:'tests',savedTo:'Saved to',ipsN:'IPs',frag:'Fragment in app',lost:'The server stopped answering; results so far are kept.',fail:'FAIL'}};
 let lang=localStorage.getItem('ss-lang')||'en', from=0, timer=null, best=[], all=[], failed=0, showAll=false, stopped=false;
 const $=id=>document.getElementById(id);
 function t(k){return (T[lang]&&T[lang][k])||T.en[k]||k}
 function applyLang(){
   document.documentElement.lang=lang; document.documentElement.dir=lang==='fa'?'rtl':'ltr';
   document.querySelectorAll('[data-t]').forEach(e=>{ if(!e.dataset.en) e.dataset.en=e.textContent; e.textContent=lang==='fa'&&T.fa[e.dataset.t]?T.fa[e.dataset.t]:e.dataset.en });
-  $('lang').textContent=lang==='fa'?'English':'فارسی'; if(typeof buildFull==='function'){const keep=document.querySelector('#fullRows input')?fullSelIdx():null;buildFull();if(keep)restoreSel(keep)} countIPs(); renderBest(); if(typeof fillOps==='function'){fillOps()} if(typeof poll==='function') poll();
+  $('lang').textContent=lang==='fa'?'English':'فارسی'; if(typeof buildFull==='function'){const keep=document.querySelector('#fullRows input')?fullSelIdx():null;buildFull();if(keep)restoreSel(keep)} countIPs(); renderBest(); if(typeof fillOps==='function'){fillOps()} if(typeof poll==='function') poll(); if(typeof rgRender==='function') rgRender();
 }
 $('lang').onclick=()=>{lang=lang==='fa'?'en':'fa';localStorage.setItem('ss-lang',lang);applyLang()};
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',1400)}
@@ -225,7 +242,7 @@ function estimate(){
 }
 ['quick','top','secs2','assume'].forEach(id=>$(id).oninput=estimate);
 function setMode(m){mode=m;$('tabSmart').className=m==='smart'?'on':'';$('tabFull').className=m==='full'?'on':'';
-  $('fullBox').style.display=m==='full'?'block':'none';$('smartOpts').style.display=m==='smart'?'flex':'none';$('ipsBox').style.display=m==='smart'?'block':'none';localStorage.setItem('ss-mode',m)}
+  $('fullBox').style.display=m==='full'?'block':'none';$('smartOpts').style.display=m==='smart'?'flex':'none';$('tuneHint').style.display=m==='smart'?'block':'none';$('ipsBox').style.display=m==='smart'?'block':'none';localStorage.setItem('ss-mode',m)}
 $('tabSmart').onclick=()=>setMode('smart'); $('tabFull').onclick=()=>setMode('full');
 $('paste').onclick=async()=>{try{$('link').value=(await navigator.clipboard.readText()).trim();setNet()}catch(e){$('link').focus()}};
 $('link').addEventListener('input',setNet);
@@ -261,6 +278,32 @@ $('bankRetest').onclick=async()=>{
   if(!r.ok){$('bankErr').textContent=await r.text();return}
   if(!timer) timer=setInterval(poll,1000); poll();
 };
+
+// ---------- Cloudflare ranges ----------
+let rgData=[],rgOpen={};
+const fmtN=n=>Number(n).toLocaleString(lang==='fa'?'fa-IR':'en-US');
+function rgRender(){
+  const tb=$('rgRows'); if(!tb) return; let h='',par={},order=[];
+  rgData.forEach(b=>{if(!par[b.parent]){par[b.parent]={kids:[],total:0,scanned:0,clean:0,on:0};order.push(b.parent)} const p=par[b.parent];p.kids.push(b);p.total+=b.total;p.scanned+=b.scanned;p.clean+=b.clean;if(b.on)p.on++});
+  const bar=(s,t)=>{const pc=t?Math.min(100,s*100/t):0;return `<span class="rbar"><i style="width:${pc>0?Math.max(pc,1):0}%"></i></span> <span class="status">${pc<0.01&&s?'<0.01':pc.toFixed(pc<1?2:1)}%</span>`};
+  let T0=0,S0=0,C0=0,ON=0;
+  order.forEach(c=>{const p=par[c],many=p.kids.length>1,allOn=p.on===p.kids.length;T0+=p.total;S0+=p.scanned;C0+=p.clean;ON+=p.on;
+    h+=`<tr class="par${p.on?'':' off'}"><td><input type="checkbox" data-c="${c}" ${allOn?'checked':''}></td><td class="mono">${many?`<span class="tog" data-p="${c}">${rgOpen[c]?'▾':'▸'}</span> `:''}${c}</td><td class="num">${fmtN(p.total)}</td><td class="num">${fmtN(p.scanned)}</td><td>${bar(p.scanned,p.total)}</td><td class="num">${fmtN(p.clean)}</td><td><button class="sm" data-r="${c}" ${p.scanned?'':'disabled'}>${t('rgAgain')}</button></td></tr>`;
+    if(many&&rgOpen[c]) p.kids.forEach(b=>{h+=`<tr class="kid${b.on?'':' off'}"><td><input type="checkbox" data-c="${b.cidr}" ${b.on?'checked':''}></td><td class="mono">${b.cidr}</td><td class="num">${fmtN(b.total)}</td><td class="num">${fmtN(b.scanned)}</td><td>${bar(b.scanned,b.total)}</td><td class="num">${fmtN(b.clean)}</td><td><button class="sm" data-r="${b.cidr}" ${b.scanned?'':'disabled'}>${t('rgAgain')}</button></td></tr>`});
+  });
+  tb.innerHTML=h;
+  $('rgSum').textContent=rgData.length?`${t('rgSumT')} ${fmtN(S0)} ${t('rgOf')} ${fmtN(T0)} · ${fmtN(C0)} ${t('rgCleanN')} · ${order.filter(c=>par[c].on).length}/${order.length} ${t('rgOnN')}`:'';
+  $('rgShow').textContent=$('rgBox').style.display==='none'?t('rgShow'):t('rgHide');
+}
+async function rgCall(url,body){$('rgErr').textContent='';try{const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});if(!r.ok){const tx=(await r.text()).trim();throw new Error(r.status===409?t('rgBusy'):tx)}const d=await r.json();rgData=d.blocks||[];rgRender()}catch(e){$('rgErr').textContent=e.message}}
+const rgLoad=()=>rgCall('/api/ranges');
+$('rgShow').onclick=()=>{const b=$('rgBox');b.style.display=b.style.display==='none'?'block':'none';rgRender()};
+$('rgReload').onclick=rgLoad;
+$('rgResetAll').onclick=()=>{if(confirm(t('rgSure')))rgCall('/api/ranges/reset',{all:true})};
+$('rgRows').onclick=e=>{const g=e.target.closest('[data-p]'),r=e.target.closest('[data-r]');if(g){rgOpen[g.dataset.p]=!rgOpen[g.dataset.p];rgRender()}else if(r)rgCall('/api/ranges/reset',{cidrs:[r.dataset.r]})};
+$('rgRows').onchange=e=>{const c=e.target.dataset.c;if(c)rgCall('/api/ranges/set',{cidrs:[c],on:e.target.checked})};
+function tuneUI(){const on=$('tune').checked;['random','ports','h3','all'].forEach(id=>{$(id).disabled=!on;$(id).closest('label').style.opacity=on?1:.45})}
+$('tune').onchange=tuneUI;tuneUI();
 setInterval(()=>fetch('/api/ping').catch(()=>{}),10000); fetch('/api/ping');
 let polling=false;
 async function poll(){
@@ -280,13 +323,13 @@ async function poll(){
     $('err').textContent=st.error||(st.lost?t('lost'):'');
     $('saved').textContent=st.saved?t('savedTo')+' '+st.saved:'';
     renderBank(st.bank);
-    if(!st.running&&timer&&!(st.bank&&st.bank.busy)&&(!st.ended||Date.now()/1000-st.ended>20)){clearInterval(timer);timer=null}
+    if(!st.running&&timer&&!(st.bank&&st.bank.busy)&&(!st.ended||Date.now()/1000-st.ended>20)){clearInterval(timer);timer=null;rgLoad()}
   }catch(e){}
   polling=false;
 }
 $('start').onclick=async()=>{
   $('err').textContent=''; $('log').innerHTML=''; from=0; best=[]; renderBest(); stopped=false;
-  const body={link:$('link').value.trim(),ips:mode==='full'?'':$('ips').value,deep:$('deep').checked,all:$('all').checked,h3:$('h3').checked,secs:+$('secs').value||8,runs:1,random:+$('random').value,ports:$('ports').checked,scan:$('scanOn').checked?(+$('scan').value||300):0};
+  const body={link:$('link').value.trim(),ips:mode==='full'?'':$('ips').value,deep:$('deep').checked,all:$('all').checked,h3:$('h3').checked,secs:+$('secs').value||8,runs:1,random:+$('random').value,ports:$('ports').checked,scan:$('scanOn').checked?(+$('scan').value||1000):0,tune:$('tune').checked};
   if(mode==='full'){const o=fullSel();body.secs=+$('secs2').value||8;body.full={ip:$('fullIP').value.trim(),...o,quick:+$('quick').value||3,top:+$('top').value||10,resume:$('resume').checked};localStorage.setItem('ss-fullip',body.full.ip)}
   const r=await fetch('/api/start',{method:'POST',body:JSON.stringify(body)});
   if(!r.ok){$('err').textContent=await r.text();return}
@@ -302,7 +345,7 @@ $('open').onclick=()=>fetch('/api/open',{method:'POST'});
 (async()=>{
   const i=await (await fetch('/api/init')).json();
   $('ver').textContent='v'+i.version; $('link').value=i.link||''; setNet(); $('ips').value=i.ips||'';
-  $('fullIP').value=localStorage.getItem('ss-fullip')||''; applyLang(); setMode(localStorage.getItem('ss-mode')||'smart'); poll(); const st=await (await fetch('/api/state')).json(); if(st.running&&!timer)timer=setInterval(poll,1000);
+  $('fullIP').value=localStorage.getItem('ss-fullip')||''; applyLang(); setMode(localStorage.getItem('ss-mode')||'smart'); poll(); rgLoad(); const st=await (await fetch('/api/state')).json(); if(st.running&&!timer)timer=setInterval(poll,1000);
 })();
 </script>
 </body>

@@ -35,7 +35,7 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-var version = "0.6.1"
+var version = "0.6.3"
 
 // ---------- link ----------
 
@@ -820,12 +820,43 @@ func (r *Runner) linkNotes() {
 	}
 }
 
-func (r *Runner) search(ips []string, random, scan int) []Combo {
+// retestIPs: IP hunt ends here, the link's own settings untouched. The best
+// IPs are tested once more and the two results averaged.
+func (r *Runner) retestIPs(top []Combo) []Combo {
+	if r.stopped() || len(top) == 0 {
+		return best(r.all(), 5)
+	}
+	r.stage(fmt.Sprintf("[last] Re-testing the best %d IPs", len(top)))
+	r.plan(len(top))
+	for _, c := range top {
+		if r.stopped() {
+			break
+		}
+		k := c.key()
+		first, had := r.get(k)
+		r.del(k)
+		again := r.test(c)
+		switch {
+		case had && first.Err == "" && again.Err == "":
+			again.Speed = (first.Speed + again.Speed) / 2
+			r.set(k, again)
+		case had && first.Err == "":
+			r.set(k, first)
+		}
+	}
+	return best(r.all(), 5)
+}
+
+func (r *Runner) search(ips []string, random, scan int, tune bool) []Combo {
 	r.linkNotes()
 	base := Combo{Mode: r.L.baseMode(), ALPN: r.L.ALPN}
 	if scan > 0 && !r.stopped() {
 		r.stage(fmt.Sprintf("[scan] Looking for clean Cloudflare IPs (%d random addresses)", scan))
-		found := r.scan(scan, 6)
+		keep := 30 // IP hunt: as many clean IPs as the bank takes
+		if tune {
+			keep = 6
+		}
+		found := r.scan(scan, keep)
 		seen := map[string]bool{}
 		for _, ip := range ips {
 			seen[ip] = true
@@ -860,6 +891,9 @@ func (r *Runner) search(ips []string, random, scan int) []Combo {
 		return nil
 	}
 	cur := topIPs[0]
+	if !tune {
+		return r.retestIPs(best(res, 5))
+	}
 
 	var steps []step
 	switch r.L.Net {
@@ -1121,7 +1155,12 @@ func resolve(host string) []string {
 	return nil
 }
 
+var exeDirOverride string // tests
+
 func exeDir() string {
+	if exeDirOverride != "" {
+		return exeDirOverride
+	}
 	if p, err := os.Executable(); err == nil {
 		return filepath.Dir(p)
 	}
@@ -1138,6 +1177,7 @@ type Options struct {
 	Random int   `json:"random"`
 	Ports  bool  `json:"ports"`
 	Scan   int   `json:"scan"`
+	Tune   bool  `json:"tune"` // also search settings on the best IP; off = IP hunt with the link's own settings
 	Full   *Full `json:"full,omitempty"`
 }
 
@@ -1203,7 +1243,8 @@ func main() {
 	flag.BoolVar(&o.Deep, "deep", false, "more xmux and fragment values, 2 runs per test, 12 random (slower, steadier)")
 	flag.IntVar(&o.Runs, "runs", 1, "download runs per test (results are averaged)")
 	flag.BoolVar(&o.Ports, "ports", false, "also try the other Cloudflare HTTPS ports (443, 2053, 2083, 2087, 2096, 8443); needs the server on that port or a Cloudflare Origin Rule")
-	flag.IntVar(&o.Scan, "scan", 0, "first scan this many random Cloudflare IPs and add the best 6 (e.g. 300)")
+	flag.IntVar(&o.Scan, "scan", 0, "first scan this many random Cloudflare IPs and add the best 30 (6 with -tune), e.g. 1000")
+	flag.BoolVar(&o.Tune, "tune", false, "also search settings (mode, ALPN, port, fingerprint, xmux, fragment) on the best IP; without it only IPs are tested, with the link's own settings")
 	flag.BoolVar(&o.All, "all", false, "also try modes stream-up and stream-one (usually fail behind Cloudflare)")
 	ui := flag.Bool("ui", runtime.GOOS == "windows", "open the window in the browser (default on Windows)")
 	cli := flag.Bool("cli", false, "console only, no window")
@@ -1253,7 +1294,7 @@ func main() {
 
 	r := &Runner{L: l, done: map[string]Combo{}, out: os.Stdout}
 	t0 := time.Now()
-	top := r.search(ips, o.Random, o.Scan)
+	top := r.search(ips, o.Random, o.Scan, o.Tune)
 	fmt.Printf("\n%d tests in %s\n", r.count, time.Since(t0).Round(time.Second))
 	if len(top) == 0 {
 		fail("nothing worked: the IPs may be blocked on this network; try other clean IPs", interactive, in)

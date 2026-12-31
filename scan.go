@@ -22,7 +22,8 @@ var cfRanges = []string{
 	"104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
 }
 
-// randomCFIPs: n different random addresses, each range weighted by its size
+// randomCFIPs: n different random addresses from the blocks switched on
+// (see ranges.go), each block weighted by its size
 func randomCFIPs(n int, skip map[string]bool) []string {
 	type rg struct {
 		base uint32
@@ -30,15 +31,9 @@ func randomCFIPs(n int, skip map[string]bool) []string {
 	}
 	var rs []rg
 	var total uint64
-	for _, c := range cfRanges {
-		_, nw, err := net.ParseCIDR(c)
-		if err != nil {
-			continue
-		}
-		ones, bits := nw.Mask.Size()
-		sz := uint32(1) << uint(bits-ones)
-		rs = append(rs, rg{binary.BigEndian.Uint32(nw.IP.To4()), sz})
-		total += uint64(sz)
+	for _, b := range scanBlocks() {
+		rs = append(rs, rg{b.base, b.size})
+		total += uint64(b.size)
 	}
 	seen := map[uint32]bool{}
 	var out []string
@@ -90,7 +85,8 @@ func tlsRTT(ip string, port int, sni string) time.Duration {
 // found-ips.txt next to the program.
 func (r *Runner) scan(n, keep int) []string {
 	cands := randomCFIPs(n, loadScanned())
-	defer addScanned(cands)
+	var tried []string // only what was really sent, so a stop does not mark the rest
+	defer func() { addScanned(tried) }()
 	var mu sync.Mutex
 	var hits []scanHit
 	jobs := make(chan string)
@@ -116,6 +112,7 @@ func (r *Runner) scan(n, keep int) []string {
 		}
 		r.tick()
 		jobs <- ip
+		tried = append(tried, ip)
 	}
 	close(jobs)
 	wg.Wait()
@@ -123,8 +120,8 @@ func (r *Runner) scan(n, keep int) []string {
 	r.Scanned += len(cands)
 	r.Passed += len(hits)
 	r.note(fmt.Sprintf("%d of %d answered the TLS handshake", len(hits), len(cands)))
-	if len(hits) > 20 {
-		hits = hits[:20]
+	if lim := max(20, keep*2); len(hits) > lim {
+		hits = hits[:lim]
 	}
 	if len(hits) == 0 || r.stopped() {
 		return nil
@@ -153,6 +150,11 @@ func (r *Runner) scan(n, keep int) []string {
 	wg.Wait()
 	sort.Slice(good, func(i, j int) bool { return good[i].Ping < good[j].Ping })
 	r.note(fmt.Sprintf("%d of them work through the tunnel", len(good)))
+	var cl []string
+	for _, h := range good {
+		cl = append(cl, h.IP)
+	}
+	addClean(cl)
 
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# SixSpeed %s - clean IPs found %s (tunnel ping)\n", version, time.Now().Format("2006-01-02 15:04"))

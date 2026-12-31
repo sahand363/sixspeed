@@ -171,6 +171,11 @@ func loadScanned() map[string]bool {
 }
 
 func addScanned(ips []string) {
+	if len(ips) == 0 {
+		return
+	}
+	scannedMu.Lock()
+	defer scannedMu.Unlock()
 	f, err := os.OpenFile(scannedPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		return

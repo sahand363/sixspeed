@@ -80,3 +80,17 @@ In the window, the **SixRay IP bank** card takes the one-line token from your Si
   **Retest bank** tests the bank's best IPs again and sends the result.
 - Nothing is sent when every test failed (the tunnel or the line dropped).
 - The panel's certificate is pinned by the token, so a self-signed panel certificate works.
+
+## IP hunt (0.6.2)
+
+By default the smart search now tests only IPs, all with your link's own settings, so the
+time goes to finding more clean IPs (the scanner keeps up to 30). Tick **Also search settings
+on the best IP** (CLI `-tune`) for the old search of mode, ALPN, port, fingerprint, xmux and
+fragment. To compare settings on one IP, use the **Full test on one IP** tab.
+
+## Cloudflare ranges (0.6.3)
+
+The **Cloudflare ranges** card lists Cloudflare's 15 published IPv4 ranges in order (big ones split
+into /16 pieces) with how many addresses each has, how many were scanned (scanned-ips.txt) and how many
+worked (clean-ips.txt). Untick a range to keep the scan out of it; **Scan again** lets the scan pick that
+range's addresses again. Stopping a scan no longer marks the addresses it did not reach.
