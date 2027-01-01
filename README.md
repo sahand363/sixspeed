@@ -139,3 +139,19 @@ range's addresses again. Stopping a scan no longer marks the addresses it did no
   the operator the panel saw at the start of the test (remembered in bank.json as lastOp), or the one
   picked in the list. If neither is known the panel asks to pick the operator.
 - A test that itself ran through a VPN is sent marked vpn: its IPs only go to the maybe-clean list.
+
+## 0.7.0: Android app (APK)
+- `sixspeed-0.7.0.apk`: a real Android app (Android 5+, arm64 and armv7). Same engine as Windows,
+  with a simple phone page: paste link, pick Quick / Wide / My IPs, Start, live percent, best IPs
+  with Copy / Copy all / Share, and the SixRay IP bank card.
+- The engine keeps running in the background with a notification while a test runs; tap Quit in the
+  notification to close it.
+- Build: `android/build-apk.sh <version> <versionCode>` (Go, JDK 17, aapt2, android-34 android.jar,
+  d8 and apksigner). The Go engine is packed as `lib/<abi>/libsixspeed.so` and started with `-serve`.
+  Keep the same signing key for updates, or Android will ask to uninstall the old app first.
+- The desktop page is still at `/?desktop=1` inside the app; the phone page is also at `/m` on desktop.
+
+## 0.7.1
+- Progress by steps: the page shows "Step 2 of 4: Checking IPs through the tunnel · 120 / 462 ·
+  about 3 min left", and counters for scanned, TLS answered, working in the tunnel and speed tests.
+  The percent is weighted by step, so it no longer jumps to 99% during the scan.

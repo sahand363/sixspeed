@@ -112,6 +112,7 @@ select{background:#0c0f14;color:var(--fg);border:1px solid var(--line);border-ra
       <span class="status" id="status"></span>
     </div>
     <div class="bar" id="bar" style="display:none"><i></i></div>
+    <div class="status" id="phase" style="margin-top:6px"></div>
     <div class="err" id="err"></div>
   </div>
 
@@ -311,6 +312,15 @@ function tuneUI(){const on=$('tune').checked;['random','ports','h3','all'].forEa
 $('tune').onchange=tuneUI;tuneUI();
 setInterval(()=>fetch('/api/ping').catch(()=>{}),10000); fetch('/api/ping');
 let polling=false;
+
+const PH={fa:{scan:'اسکن IPهای Cloudflare',tunnel:'بررسی IPها از داخل تونل',speed:'تست سرعت IPهای سالم',tune:'جستجوی تنظیمات',retest:'تست دوباره‌ی بهترین‌ها',bank:'تست دوباره‌ی بانک',full:'تست کامل روی یک IP'},en:{scan:'Scanning Cloudflare IPs',tunnel:'Checking IPs through the tunnel',speed:'Speed test of working IPs',tune:'Searching settings',retest:'Re-testing the best',bank:'Retesting the bank',full:'Full test on one IP'}};
+function fmtEta(s){if(!s)return'';const m=Math.round(s/60);return lang==='fa'?(m<1?'کمتر از ۱ دقیقه مانده':`حدود ${m} دقیقه مانده`):(m<1?'under a minute left':`about ${m} min left`)}
+function phaseHTML(p,running){if(!p||!p.phase)return'';const fa=lang==='fa',n=x=>`<b dir="ltr">${Number(x||0).toLocaleString('en-US')}</b>`;let h='';
+  if(running){h+=(fa?`مرحله ${n(p.phaseNo)} از ${n(p.phases)}: `:`Step ${n(p.phaseNo)} of ${n(p.phases)}: `)+'<b>'+((PH[lang]||PH.en)[p.phase]||p.phase)+'</b>';
+    if(p.pTotal)h+=` · <span dir="ltr">${n(p.pDone)} / ${n(p.pTotal)}</span>`;const e=fmtEta(p.eta);if(e)h+=' · '+e;h+='<br>'}
+  const c=[];if(p.scanned)c.push((fa?'اسکن‌شده ':'scanned ')+n(p.scanned));if(p.scanned)c.push((fa?'جواب TLS ':'TLS answered ')+n(p.tlsOk));
+  if(p.checked)c.push((fa?'سالم در تونل ':'work in tunnel ')+n(p.tunnelOk)+' / '+n(p.checked));if(p.tested)c.push((fa?'تست سرعت ':'speed tests ')+n(p.testOk)+' / '+n(p.tested)+(fa?' موفق':' ok'));
+  return h+c.join(' · ')}
 async function poll(){
   if(polling) return; polling=true;
   try{
@@ -327,6 +337,7 @@ async function poll(){
     $('pause').style.display=st.running?'':'none'; $('pause').disabled=!st.running; $('pause').textContent=st.paused?t('resume'):t('pause');
     $('err').textContent=st.error||(st.lost?t('lost'):'');
     $('saved').textContent=st.saved?t('savedTo')+' '+st.saved:'';
+    $('phase').innerHTML=phaseHTML(st.prog,st.running);
     renderBank(st.bank);
     if(!st.running&&timer&&!(st.bank&&st.bank.busy)&&(!st.ended||Date.now()/1000-st.ended>20)){clearInterval(timer);timer=null;rgLoad()}
   }catch(e){}

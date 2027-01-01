@@ -35,7 +35,7 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-var version = "0.6.9"
+var version = "0.7.1"
 
 // ---------- link ----------
 
@@ -614,6 +614,7 @@ type Runner struct {
 	Scanned, Passed int      // random IPs scanned, how many answered (for the bank)
 	Suspects        []string // answered TLS but failed the tunnel check (for the bank)
 	VPNAtStart      string   // a VPN or proxy was on when the run started
+	pg              progress // phase, counters (progress.go)
 }
 
 // flaky: errors worth one more try (the connection dropped, nothing proven about the IP)
@@ -648,8 +649,8 @@ func errKind(e string) string {
 
 func (r *Runner) stopped() bool { return r.stop.Load() }
 
-func (r *Runner) plan(n int) { r.Planned.Add(int64(n)) }
-func (r *Runner) tick()      { r.Done.Add(1) }
+func (r *Runner) plan(n int) { r.Planned.Add(int64(n)); r.pg.ptotal.Add(int64(n)) }
+func (r *Runner) tick()      { r.Done.Add(1); r.pg.pdone.Add(1) }
 
 // waitPause: holds the next test while the user has pressed Pause
 func (r *Runner) waitPause() {
@@ -660,6 +661,9 @@ func (r *Runner) waitPause() {
 
 // Percent of the planned tests that are done (99 at most while running)
 func (r *Runner) Percent() int {
+	if pp := r.phasePercent(); pp >= 0 {
+		return pp
+	}
 	p, d := r.Planned.Load(), r.Done.Load()
 	if p <= 0 {
 		return 0
@@ -725,6 +729,10 @@ func (r *Runner) test(c Combo) Combo {
 		fmt.Fprintf(r.out, "%6.2f Mbps  ping %4d ms\n", res.Speed, res.Ping.Milliseconds())
 	}
 	r.set(c.key(), res)
+	r.pg.tested.Add(1)
+	if res.Err == "" {
+		r.pg.testOK.Add(1)
+	}
 	r.emit(Event{N: r.count, IP: c.IP, Desc: c.desc(), Speed: res.Speed, Ping: res.Ping.Milliseconds(), Err: res.Err})
 	if res.Err == "" {
 		r.fails = 0
@@ -861,6 +869,7 @@ func (r *Runner) retestIPs(top []Combo) []Combo {
 	if r.stopped() || len(top) == 0 {
 		return best(r.all(), 5)
 	}
+	r.enter("retest")
 	r.stage(fmt.Sprintf("[last] Re-testing the best %d IPs", len(top)))
 	r.plan(len(top))
 	for _, c := range top {
@@ -885,6 +894,16 @@ func (r *Runner) retestIPs(top []Combo) []Combo {
 func (r *Runner) search(ips []string, random, scan int, tune bool) []Combo {
 	r.linkNotes()
 	base := Combo{Mode: r.L.baseMode(), ALPN: r.L.ALPN}
+	var ps []phase
+	if scan > 0 {
+		ps = append(ps, phase{"scan", 20}, phase{"tunnel", 35})
+	}
+	if tune {
+		ps = append(ps, phase{"speed", 15}, phase{"tune", 35}, phase{"retest", 8})
+	} else {
+		ps = append(ps, phase{"speed", 35}, phase{"retest", 10})
+	}
+	r.setPhases(ps...)
 	if scan > 0 && !r.stopped() {
 		r.stage(fmt.Sprintf("[scan] Looking for clean Cloudflare IPs (%d random addresses)", scan))
 		keep := 30 // IP hunt: as many clean IPs as the bank takes
@@ -903,6 +922,7 @@ func (r *Runner) search(ips []string, random, scan int, tune bool) []Combo {
 		}
 	}
 
+	r.enter("speed")
 	r.stage(fmt.Sprintf("[IPs] %d clean IPs with the link's own settings", len(ips)))
 	r.plan(len(ips))
 	var res []Combo
@@ -999,12 +1019,13 @@ func (r *Runner) search(ips []string, random, scan int, tune bool) []Combo {
 			return
 		}}, steps[n-1])
 	}
-	// planned tests for the rest: every stage, random ones, about 7 re-tests
+	// planned tests for the rest: every stage, random ones
+	r.enter("tune")
 	for _, st := range steps {
 		r.plan(len(st.try(cur)))
 	}
 	if !r.stopped() {
-		r.plan(random + 7)
+		r.plan(random)
 	}
 	for i, st := range steps {
 		if r.stopped() {
@@ -1055,6 +1076,8 @@ func (r *Runner) search(ips []string, random, scan int, tune bool) []Combo {
 			}
 		}
 		r.Planned.Store(r.Done.Load() + int64(uniq)) // exact from here on
+		r.enter("retest")
+		r.pg.ptotal.Store(int64(uniq))
 		seen = map[string]bool{}
 		for _, c := range cands {
 			k := c.key()
@@ -1284,12 +1307,23 @@ func main() {
 	ui := flag.Bool("ui", runtime.GOOS == "windows", "open the window in the browser (default on Windows)")
 	cli := flag.Bool("cli", false, "console only, no window")
 	browser := flag.Bool("browser", false, "open the page in the browser instead of its own window")
+	serve := flag.Bool("serve", false, "run as the engine of the Android app: serve the page only (no window, no browser)")
 	flag.StringVar(&testURL, "url", "", "download URL for the test (default: first that works of Cloudflare, Hetzner, OVH, Tele2)")
 	flag.Parse()
 	urlFixed = testURL != ""
 	log.SetOutput(io.Discard) // Go's HTTP/2 and Xray chatter would break the table
 
 	fmt.Printf("SixSpeed %s - finds the fastest settings for a Cloudflare link\n\n", version)
+	if *serve {
+		mobileMode = true
+		if d := os.Getenv("SIXSPEED_DATA"); d != "" {
+			exeDirOverride = d
+		}
+		useWindow = false
+		setMobileDNS()
+		serveUI()
+		return
+	}
 	if *ui && !*cli && *link == "" {
 		useWindow = !*browser
 		serveUI()

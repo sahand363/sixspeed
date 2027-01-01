@@ -644,6 +644,7 @@ func (r *Runner) retestBank(items []bankItem) []Combo {
 	} else {
 		r.stage(fmt.Sprintf("[bank] Testing the bank's %d best IPs again", len(items)))
 	}
+	r.enter("bank")
 	r.plan(len(items))
 	var res []Combo
 	for _, it := range items {

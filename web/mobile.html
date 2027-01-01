@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1420">
+<title>SixSpeed</title>
+<style>
+:root{--bg:#0f1420;--card:#182030;--card2:#1f293c;--txt:#e9eef7;--mut:#8d9ab0;--acc:#4f8cff;--acc2:#7a5cff;--ok:#2ecc8f;--bad:#ff6b6b;--warn:#ffb84d;--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.6 system-ui,-apple-system,"Vazirmatn","Noto Sans Arabic",Roboto,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 90px)}
+header{display:flex;align-items:center;gap:10px;margin:4px 2px 14px}
+.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff}
+header h1{font-size:19px;margin:0;flex:1}
+header small{color:var(--mut);font-weight:400;font-size:12px;margin-inline-start:6px}
+.chip{background:var(--card2);border:0;color:var(--txt);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px}
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+textarea,input[type=text],input[type=number],select{width:100%;background:var(--card2);color:var(--txt);border:1px solid transparent;border-radius:12px;padding:12px;font:13px/1.5 ui-monospace,monospace;outline:none}
+textarea:focus,input:focus,select:focus{border-color:var(--acc)}
+select{font-family:inherit;font-size:15px}
+textarea{resize:none;min-height:74px;direction:ltr;text-align:left}
+.row{display:flex;gap:10px;margin-top:10px}
+.row>*{flex:1}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:14px;padding:13px 10px;background:var(--card2);color:var(--txt);font-weight:600;font-size:15px}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.45}
+.btn.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff}
+.btn.bad{background:rgba(255,107,107,.15);color:var(--bad)}
+.seg{display:flex;background:var(--card2);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:none;color:var(--mut);padding:10px 4px;border-radius:11px;font-weight:600;font-size:14px}
+.seg button.on{background:var(--acc);color:#fff}
+.hint{color:var(--mut);font-size:12.5px;margin-top:8px}
+.err{color:var(--bad);font-size:13.5px;margin-top:8px;white-space:pre-wrap}
+details{margin-top:12px}
+summary{color:var(--acc);font-size:14px;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+label.f{display:block;font-size:13px;color:var(--mut);margin-top:12px}
+label.f>input,label.f>select,label.f>textarea{margin-top:6px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:14px}
+.sw input{display:none}
+.sw i{flex:none;width:46px;height:28px;border-radius:99px;background:var(--card2);position:relative;transition:.2s}
+.sw i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+i{background:var(--acc)}
+.sw input:checked+i::after{inset-inline-start:21px}
+/* progress */
+#prog{display:none;text-align:center}
+.ring{width:170px;height:170px;margin:6px auto 8px;position:relative}
+.ring svg{transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:grid;place-items:center;align-content:center}
+.ring .v b{font-size:38px;line-height:1;direction:ltr}
+.ring .v span{color:var(--mut);font-size:12.5px;margin-top:6px}
+#phaseT{font-size:15px;font-weight:700;margin-bottom:2px}
+#phaseT small{display:block;color:var(--mut);font-weight:400;font-size:12.5px;margin-top:2px}
+.stat.s4 div b{font-size:15px}
+#stage{color:var(--mut);font-size:13px;min-height:20px;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* results */
+.res{display:flex;align-items:center;gap:12px;background:var(--card2);border-radius:14px;padding:12px;margin-top:10px}
+.res .n{width:28px;height:28px;border-radius:9px;background:rgba(79,140,255,.18);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.res:first-child .n{background:var(--ok);color:#06251a}
+.res .m{flex:1;min-width:0}
+.res .s{font-size:18px;font-weight:700;direction:ltr;text-align:start}
+.res .s small{font-size:12px;color:var(--mut);font-weight:400}
+.res .ip{font:12.5px ui-monospace,monospace;color:var(--mut);direction:ltr;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res button{flex:none;border:0;background:var(--acc);color:#fff;border-radius:11px;padding:9px 13px;font-weight:600;font-size:13px}
+.empty{color:var(--mut);text-align:center;padding:18px 0 6px;font-size:14px}
+.stat{display:flex;gap:8px;margin-top:10px}
+.stat div{flex:1;background:var(--card2);border-radius:12px;padding:8px;text-align:center}
+.stat b{display:block;font-size:17px;direction:ltr}
+.stat span{font-size:11.5px;color:var(--mut)}
+#bankInfo{font-size:13.5px;margin-top:10px;line-height:1.8}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut);display:inline-block}
+.dot.on{background:var(--ok)}
+#log{max-height:260px;overflow:auto;font:11.5px/1.6 ui-monospace,monospace;direction:ltr;text-align:left;color:var(--mut);margin-top:10px}
+#log .ok{color:var(--ok)}#log .f{color:var(--bad)}#log .st{color:var(--acc)}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,var(--bg) 30%)}
+.bar .row{margin:0}
+.bar .btn{padding:16px;font-size:17px;border-radius:16px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#fff;color:#111;padding:9px 18px;border-radius:99px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">6</div>
+  <h1>SixSpeed<small id="ver"></small></h1>
+  <button class="chip" id="langBtn">English</button>
+</header>
+
+<div class="card" id="linkCard">
+  <h2><span data-t="link">لینک شما</span></h2>
+  <textarea id="link" placeholder="vless://..." spellcheck="false" autocomplete="off"></textarea>
+  <div class="row">
+    <button class="btn" id="paste" data-t="paste">چسباندن</button>
+    <button class="btn" id="clear" data-t="clear">پاک کردن</button>
+  </div>
+  <div class="err" id="linkErr"></div>
+</div>
+
+<div class="card" id="modeCard">
+  <h2 data-t="what">چه کاری انجام شود؟</h2>
+  <div class="seg" id="seg">
+    <button data-m="quick" class="on" data-t="mQuick">سریع</button>
+    <button data-m="deep" data-t="mDeep">گسترده</button>
+    <button data-m="mine" data-t="mMine">IPهای من</button>
+  </div>
+  <div class="hint" id="modeHint"></div>
+  <textarea id="ips" style="display:none;margin-top:10px" placeholder="104.16.1.1&#10;172.67.2.2"></textarea>
+  <details>
+    <summary data-t="adv">تنظیمات بیشتر</summary>
+    <label class="f"><span data-t="scanN">تعداد IP برای اسکن</span><input type="number" id="scan" inputmode="numeric" min="100" step="500"></label>
+    <label class="f"><span data-t="secs">ثانیه برای هر تست سرعت</span><input type="number" id="secs" inputmode="numeric" min="3" max="30" value="8"></label>
+    <label class="sw"><span data-t="tune">تنظیمات هم روی بهترین IP جستجو شود</span><input type="checkbox" id="tune"><i></i></label>
+    <div class="hint" data-t="tuneHint">خاموش: فقط IP پیدا می‌شود و تنظیمات لینک دست نمی‌خورد.</div>
+  </details>
+</div>
+
+<div class="card" id="prog">
+  <div class="ring">
+    <svg width="170" height="170"><circle cx="85" cy="85" r="74" stroke="#1f293c" stroke-width="12" fill="none"/><circle id="arc" cx="85" cy="85" r="74" stroke="url(#g)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="465" stroke-dashoffset="465"/><defs><linearGradient id="g"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#7a5cff"/></linearGradient></defs></svg>
+    <div class="v"><b id="pct">0%</b><span id="pstate"></span></div>
+  </div>
+  <div id="phaseT"></div>
+  <div id="stage"></div>
+  <div class="stat s4">
+    <div><b id="stScan">0</b><span data-t="sScan">اسکن‌شده</span></div>
+    <div><b id="stTls">0</b><span data-t="sTls">جواب TLS</span></div>
+    <div><b id="stTun">0</b><span data-t="sTun">سالم در تونل</span></div>
+  </div>
+  <div class="stat s4">
+    <div><b id="stTests">0</b><span data-t="sTests">تست سرعت</span></div>
+    <div><b id="stBest">–</b><span data-t="sBest">بهترین Mbps</span></div>
+    <div><b id="stTime">0:00</b><span data-t="sTime">زمان</span></div>
+  </div>
+  <div class="err" id="runErr"></div>
+</div>
+
+<div class="card" id="resCard">
+  <h2><span data-t="best">بهترین IPها</span><span class="sp"></span><button class="chip" id="copyAll" data-t="copyAll">کپی همه</button></h2>
+  <div id="res"><div class="empty" data-t="noRes">هنوز نتیجه‌ای نیست. لینک را بچسبانید و «شروع» را بزنید.</div></div>
+  <div class="row" id="resMore" style="display:none">
+    <button class="btn" id="showAll" data-t="showAll">نمایش همه</button>
+    <button class="btn" id="share" data-t="share">اشتراک‌گذاری</button>
+  </div>
+</div>
+
+<div class="card" id="bankCard">
+  <h2><span class="dot" id="bankDot"></span><span data-t="bankT">بانک IP سیکس‌ری</span></h2>
+  <div id="bankSetBox">
+    <input type="text" id="bankTok" placeholder="sixray-ib://..." dir="ltr" autocomplete="off" spellcheck="false">
+    <div class="row"><button class="btn" id="bankPaste" data-t="paste">چسباندن</button><button class="btn pri" id="bankSave" data-t="save">ذخیره</button></div>
+  </div>
+  <div id="bankInfo"></div>
+  <div id="bankOn" style="display:none">
+    <label class="f"><span data-t="op">اپراتور</span><select id="bankOp"></select></label>
+    <label class="sw"><span data-t="auto">ارسال خودکار بعد از هر تست</span><input type="checkbox" id="bankAuto"><i></i></label>
+    <div class="row">
+      <button class="btn pri" id="bankSend" data-t="send">ارسال به بانک</button>
+      <button class="btn" id="bankRetest" data-t="retest">تست دوباره بانک</button>
+    </div>
+    <div class="row"><button class="btn bad" id="bankDel" data-t="del">حذف توکن</button></div>
+  </div>
+  <div class="err" id="bankErr"></div>
+</div>
+
+<div class="card">
+  <details id="logBox"><summary data-t="log">جزئیات تست‌ها</summary><div id="log"></div></details>
+</div>
+
+<div class="bar"><div class="row" id="barIdle"><button class="btn pri" id="start" data-t="start">شروع</button></div>
+  <div class="row" id="barRun" style="display:none"><button class="btn" id="pause" data-t="pause">مکث</button><button class="btn bad" id="stop" data-t="stop">توقف</button></div></div>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const T={fa:{link:'لینک شما',paste:'چسباندن',clear:'پاک کردن',what:'چه کاری انجام شود؟',mQuick:'سریع',mDeep:'گسترده',mMine:'IPهای من',
+hQuick:'۱۰۰۰ IP تازه از Cloudflare اسکن می‌شود و بهترین‌ها با لینک شما تست سرعت می‌شوند. حدود ۵ تا ۱۰ دقیقه.',hDeep:'۵۰۰۰ IP اسکن می‌شود؛ شانس پیدا کردن IP بهتر بیشتر است. حدود ۲۰ تا ۳۰ دقیقه.',hMine:'فقط IPهایی که خودتان می‌نویسید تست می‌شوند (هر خط یکی).',
+adv:'تنظیمات بیشتر',scanN:'تعداد IP برای اسکن',secs:'ثانیه برای هر تست سرعت',tune:'تنظیمات هم روی بهترین IP جستجو شود',tuneHint:'خاموش: فقط IP پیدا می‌شود و تنظیمات لینک دست نمی‌خورد.',
+sTests:'تست سرعت',sScan:'اسکن‌شده',sTls:'جواب TLS',sTun:'سالم در تونل',step:'مرحله %a از %b',left:'حدود %m دقیقه مانده',left0:'کمتر از ۱ دقیقه مانده',ph_scan:'اسکن IPهای Cloudflare',ph_tunnel:'بررسی IPها از داخل تونل',ph_speed:'تست سرعت IPهای سالم',ph_tune:'جستجوی تنظیمات',ph_retest:'تست دوباره‌ی بهترین‌ها',ph_bank:'تست دوباره‌ی بانک',ph_full:'تست کامل',sBest:'بهترین Mbps',sTime:'زمان',best:'بهترین IPها',copyAll:'کپی همه',noRes:'هنوز نتیجه‌ای نیست. لینک را بچسبانید و «شروع» را بزنید.',showAll:'نمایش همه',showTop:'فقط ۵ تای اول',share:'اشتراک‌گذاری',copy:'کپی',copied:'کپی شد',
+bankT:'بانک IP سیکس‌ری',save:'ذخیره',op:'اپراتور',auto:'ارسال خودکار بعد از هر تست',send:'ارسال به بانک',retest:'تست دوباره بانک',del:'حذف توکن',delSure:'توکن بانک حذف شود؟',autoOp:'خودکار (همان که پنل می‌بیند)',
+log:'جزئیات تست‌ها',start:'شروع',pause:'مکث',resume:'ادامه',stop:'توقف',running:'در حال تست',paused:'مکث شده',done:'تمام شد',stopped:'متوقف شد',needLink:'اول لینک را بچسبانید',needIPs:'حداقل یک IP بنویسید',
+lost:'اتصال به سرور قطع شد؛ نتیجه‌های تا این لحظه نگه داشته شد.',noTok:'توکن را از بخش بانک IP پنل SixRay کپی کنید و اینجا بچسبانید.',seen:'اپراتور',notIran:'پنل شبکه‌ی ایران را ندید (VPN روشن است؟)؛ ارسال باز هم انجام می‌شود',unchecked:'در حال بررسی...',ask:'پنل اپراتور را نشناخت؛ از فهرست انتخاب کنید',busy:'در حال ارسال...',
+queued:'%d IP نگه داشته شده و خودکار دوباره فرستاده می‌شود',weak:'خط در این تست ضعیف بود؛ روی امتیاز اثر ندارد',susp:'بیشتر IPها رد شدند؛ شاید VPN روشن بوده',ms:'میلی‌ثانیه'},
+en:{link:'Your link',paste:'Paste',clear:'Clear',what:'What to do?',mQuick:'Quick',mDeep:'Wide',mMine:'My IPs',
+hQuick:'Scans 1,000 fresh Cloudflare IPs and speed-tests the best with your link. About 5-10 minutes.',hDeep:'Scans 5,000 IPs: better chance of a faster IP. About 20-30 minutes.',hMine:'Tests only the IPs you type (one per line).',
+adv:'More settings',scanN:'IPs to scan',secs:'Seconds per speed test',tune:'Also search settings on the best IP',tuneHint:'Off: only IPs are searched; your link settings stay as they are.',
+sTests:'speed tests',sScan:'scanned',sTls:'TLS answered',sTun:'work in tunnel',step:'Step %a of %b',left:'about %m min left',left0:'under a minute left',ph_scan:'Scanning Cloudflare IPs',ph_tunnel:'Checking IPs through the tunnel',ph_speed:'Speed test of working IPs',ph_tune:'Searching settings',ph_retest:'Re-testing the best',ph_bank:'Retesting the bank',ph_full:'Full test',sBest:'best Mbps',sTime:'time',best:'Best IPs',copyAll:'Copy all',noRes:'No results yet. Paste your link and tap Start.',showAll:'Show all',showTop:'Top 5 only',share:'Share',copy:'Copy',copied:'Copied',
+bankT:'SixRay IP bank',save:'Save',op:'Operator',auto:'Send after every run',send:'Send to bank',retest:'Retest bank',del:'Remove token',delSure:'Remove the bank token?',autoOp:'Automatic (as the panel sees it)',
+log:'Test details',start:'Start',pause:'Pause',resume:'Resume',stop:'Stop',running:'Testing',paused:'Paused',done:'Done',stopped:'Stopped',needLink:'Paste your link first',needIPs:'Type at least one IP',
+lost:'Connection to the server dropped; results so far were kept.',noTok:'Copy the token from the IP bank section of your SixRay panel and paste it here.',seen:'Operator',notIran:'The panel did not see an Iranian network (VPN on?); sending still works',unchecked:'Checking...',ask:'The panel could not tell your operator: pick it below',busy:'Sending...',
+queued:'%d IPs kept, sent again automatically',weak:'The line was weak in this run; scores not affected',susp:'Most IPs failed; a VPN may have been on',ms:'ms'}};
+const OPS=[['mci','MCI','همراه اول'],['irancell','Irancell','ایرانسل'],['tci','TCI','مخابرات'],['rightel','RighTel','رایتل'],['shatel','Shatel','شاتل'],['asiatech','Asiatech','آسیاتک'],['respina','Respina','رسپینا'],['mobinnet','MobinNet','مبین‌نت'],['afranet','Afranet','افرانت'],['parsonline','ParsOnline','پارس‌آنلاین'],['hiweb','HiWeb','های‌وب'],['other','Other','سایر']];
+let lang=localStorage.getItem('ssm-lang')||'fa',mode=localStorage.getItem('ssm-mode')||'quick',from=0,best=[],all=[],showAll=false,timer=null,polling=false,stopped=false,tests=0,lastBank=null;
+const t=k=>(T[lang]||T.fa)[k]||T.en[k]||k;
+const A=window.Android;
+function toast(s){const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1600)}
+function copy(s){try{if(A&&A.copy){A.copy(s)}else{navigator.clipboard.writeText(s)}toast(t('copied'))}catch(e){}}
+async function pasteTo(el){let v='';try{v=A&&A.paste?A.paste():await navigator.clipboard.readText()}catch(e){}if(v){el.value=v.trim();el.dispatchEvent(new Event('input'))}}
+function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr';$('langBtn').textContent=lang==='fa'?'English':'فارسی';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));setMode(mode);fillOps();renderBest();if(lastBank)renderBank(lastBank)}
+function setMode(m){mode=m;localStorage.setItem('ssm-mode',m);document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('modeHint').textContent=t({quick:'hQuick',deep:'hDeep',mine:'hMine'}[m]);$('ips').style.display=m==='mine'?'':'none';
+  if(!$('scan').dataset.touched)$('scan').value=m==='deep'?5000:1000;$('scan').parentElement.style.display=m==='mine'?'none':''}
+function renderBest(){const rows=showAll?all:best;const box=$('res');
+  if(!rows.length){box.innerHTML=`<div class="empty">${t('noRes')}</div>`;$('resMore').style.display='none';$('copyAll').style.display='none';return}
+  box.innerHTML=rows.map((b,i)=>`<div class="res"><div class="n">${i+1}</div><div class="m"><div class="s">${b.speed.toFixed(1)} <small>Mbps · ${b.ping} ${t('ms')}</small></div><div class="ip">${esc(b.ip)}${b.desc?' · '+esc(b.desc):''}</div></div><button data-i="${i}">${t('copy')}</button></div>`).join('');
+  box.querySelectorAll('button').forEach(x=>x.onclick=()=>copy(rows[+x.dataset.i].link));
+  $('copyAll').style.display='';$('resMore').style.display='';$('showAll').textContent=showAll?t('showTop'):t('showAll');$('showAll').style.display=all.length>best.length?'':'none'}
+function addLog(e){const d=document.createElement('div');
+  if(e.stage){d.className='st';d.textContent='▸ '+e.stage;$('stage').textContent=e.stage}
+  else if(e.msg){d.textContent=e.msg;$('stage').textContent=e.msg}
+  else{tests++;d.className=e.err?'f':'ok';d.textContent=`${e.n}. ${e.ip} `+(e.err?'✗ '+e.err:`${(e.speed||0).toFixed(1)} Mbps ${e.ping}ms`)}
+  const l=$('log');l.appendChild(d);while(l.childNodes.length>300)l.removeChild(l.firstChild);if($('logBox').open)l.scrollTop=l.scrollHeight}
+function fillOps(){const e=$('bankOp');const v=lastBank?lastBank.op||'':e.value;e.innerHTML=`<option value="">${t('autoOp')}</option>`+OPS.map(o=>`<option value="${o[0]}">${esc(lang==='fa'?o[2]:o[1])}</option>`).join('');e.value=v}
+const opName=k=>{const o=OPS.find(x=>x[0]===k);return o?(lang==='fa'?o[2]:o[1]):k};
+let running=false;
+function renderBank(b){if(!b)return;lastBank=b;
+  $('bankSetBox').style.display=b.set?'none':'';$('bankOn').style.display=b.set?'':'none';$('bankDot').className='dot'+(b.set&&b.checked?' on':'');
+  if(document.activeElement!==$('bankOp')&&$('bankOp').value!==(b.op||''))fillOps();
+  $('bankAuto').checked=!!b.auto;
+  $('bankSend').style.display=b.canSend||b.hasRun||b.queued?'':'none';$('bankSend').disabled=b.busy||running;
+  $('bankRetest').style.display=b.canRetest?'':'none';$('bankRetest').disabled=running;
+  let s='';
+  if(!b.set)s=`<span style="color:var(--mut)">${t('noTok')}</span>`;
+  else{s=`<b>${esc(b.name||'')}</b> <span dir="ltr" style="color:var(--mut)">${esc(b.host||'')}</span><br>`+(b.checked?(b.seenOp||b.op?t('seen')+': <b>'+esc(opName(b.op||b.seenOp))+'</b>':`<span style="color:var(--warn)">${t('notIran')}</span>`):t('unchecked'));
+    if(b.askOp)s+=`<br><span style="color:var(--warn)">${t('ask')}</span>`;
+    if(b.busy)s+='<br>'+t('busy');
+    const o=b.sent,n=x=>`<b dir="ltr">${x||0}</b>`;
+    if(o&&o.vpn)s+='<br>'+(lang==='fa'?`با علامت VPN فرستاده شد: ${n(o.vpnAsSuspects)} IP در فهرست مشکوک`:`Sent with the VPN mark: ${n(o.vpnAsSuspects)} IPs as maybe-clean`);
+    else if(o){s+='<br>'+(lang==='fa'?`فرستاده شد: ${n(o.good)} خوب (${n(o.added)} تازه) · ${n(o.failed)} ناموفق · ${n(o.susSent)} مشکوک`:`Sent: ${n(o.good)} good (${n(o.added)} new) · ${n(o.failed)} failed · ${n(o.susSent)} maybe-clean`);
+      if(o.weak)s+=`<br><span style="color:var(--warn)">${t('weak')}</span>`;if(o.suspicious)s+=`<br><span style="color:var(--bad)">${t('susp')}</span>`}
+    if(b.queued)s+=`<br><span style="color:var(--warn)">${t('queued').replace('%d',b.queued)}</span>`;
+    if(b.msg&&!o){const FA={'these results were already sent to the bank: nothing new to save':'این نتیجه‌ها قبلاً فرستاده شده‌اند','results kept: add the token, then press Send to bank':'نتیجه‌ها نگه داشته شد: توکن را بزنید، بعد «ارسال به بانک»'};s+='<br><span style="color:var(--mut)">'+esc(lang==='fa'&&FA[b.msg]?FA[b.msg]:b.msg)+'</span>'}}
+  $('bankInfo').innerHTML=s;$('bankErr').textContent=b.err||''}
+async function bankPost(body){const r=await fetch('/api/bank',{method:'POST',body:JSON.stringify(body)});if(!r.ok){$('bankErr').textContent=await r.text();return false}renderBank(await r.json());return true}
+async function poll(){if(polling)return;polling=true;
+  try{const st=await (await fetch('/api/state?from='+from)).json();
+    (st.events||[]).forEach(addLog);from+=(st.events||[]).length;
+    best=st.best||[];all=st.all||[];renderBest();running=st.running;
+    const show=st.running||st.started;$('prog').style.display=show?'block':'none';
+    const pc=st.running?(st.percent||0):(st.started?100:0);$('pct').textContent=(st.running&&!st.planned?'…':pc+'%');$('arc').style.strokeDashoffset=465-465*pc/100;
+    $('pstate').textContent=st.running?(st.paused?t('paused'):t('running')):(st.started?(stopped?t('stopped'):t('done')):'');
+    const el=st.started?Math.max(0,Math.round(((st.ended||Date.now()/1000)-st.started))):0;$('stTime').textContent=Math.floor(el/60)+':'+String(el%60).padStart(2,'0');
+    const p=st.prog||{},N=x=>Number(x||0).toLocaleString('en-US');
+    $('stScan').textContent=N(p.scanned);$('stTls').textContent=N(p.tlsOk);$('stTun').textContent=p.checked?N(p.tunnelOk)+'/'+N(p.checked):'0';
+    $('stScan').parentElement.parentElement.style.display=p.scanned?'':'none';
+    if(st.running&&p.phase){let h=t('step').replace('%a',p.phaseNo).replace('%b',p.phases)+': '+t('ph_'+p.phase);let sub=p.pTotal?`<span dir="ltr">${N(p.pDone)} / ${N(p.pTotal)}</span>`:'';
+      if(p.eta){const m=Math.round(p.eta/60);sub+=(sub?' · ':'')+(m<1?t('left0'):t('left').replace('%m',m))}$('phaseT').innerHTML=esc(h)+(sub?'<small>'+sub+'</small>':'')}else $('phaseT').textContent='';
+    tests=p.tested||tests;$('stTests').textContent=p.tested?N(p.testOk)+'/'+N(p.tested):tests;$('stBest').textContent=best.length?best[0].speed.toFixed(1):'–';
+    $('barIdle').style.display=st.running?'none':'';$('barRun').style.display=st.running?'':'none';$('pause').textContent=st.paused?t('resume'):t('pause');
+    $('linkCard').style.opacity=$('modeCard').style.opacity=st.running?.5:1;
+    $('runErr').textContent=st.error||(st.lost?t('lost'):'');
+    renderBank(st.bank);
+    if(!st.running&&timer&&!(st.bank&&st.bank.busy)&&(!st.ended||Date.now()/1000-st.ended>20)){clearInterval(timer);timer=null}
+  }catch(e){}polling=false}
+function go(){if(!timer)timer=setInterval(poll,1000);poll()}
+function reset(){from=0;best=[];all=[];tests=0;stopped=false;$('log').innerHTML='';$('stage').textContent='';$('runErr').textContent='';renderBest()}
+$('start').onclick=async()=>{const link=$('link').value.trim();$('linkErr').textContent='';
+  if(!link){$('linkErr').textContent=t('needLink');return}
+  const ips=mode==='mine'?$('ips').value.trim():'';if(mode==='mine'&&!ips){$('linkErr').textContent=t('needIPs');return}
+  reset();const body={link,ips,secs:+$('secs').value||8,runs:1,random:6,scan:mode==='mine'?0:(+$('scan').value||1000),tune:$('tune').checked};
+  const r=await fetch('/api/start',{method:'POST',body:JSON.stringify(body)});if(!r.ok){$('linkErr').textContent=await r.text();return}
+  if(A&&A.running)A.running(true);go();window.scrollTo({top:$('prog').offsetTop-10,behavior:'smooth'})};
+$('pause').onclick=async()=>{await fetch('/api/pause',{method:'POST'});poll()};
+$('stop').onclick=async()=>{stopped=true;await fetch('/api/stop',{method:'POST'});poll()};
+$('paste').onclick=()=>pasteTo($('link'));$('clear').onclick=()=>{$('link').value='';localStorage.removeItem('ssm-link')};
+$('link').oninput=()=>localStorage.setItem('ssm-link',$('link').value.trim());$('ips').oninput=()=>localStorage.setItem('ssm-ips',$('ips').value);
+$('scan').oninput=()=>$('scan').dataset.touched=1;
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$('langBtn').onclick=()=>{lang=lang==='fa'?'en':'fa';localStorage.setItem('ssm-lang',lang);applyLang()};
+$('copyAll').onclick=()=>{const rows=showAll?all:best;if(rows.length)copy(rows.map(b=>b.link).join('\n'))};
+$('showAll').onclick=()=>{showAll=!showAll;renderBest()};
+$('share').onclick=()=>{const rows=showAll?all:best;const s=rows.map(b=>b.link).join('\n');if(!s)return;if(A&&A.share)A.share(s);else if(navigator.share)navigator.share({text:s});else copy(s)};
+$('bankPaste').onclick=()=>pasteTo($('bankTok'));
+$('bankSave').onclick=async()=>{const v=$('bankTok').value.trim();if(v&&await bankPost({token:v}))$('bankTok').value=''};
+$('bankDel').onclick=()=>{if(confirm(t('delSure')))bankPost({token:''})};
+$('bankAuto').onchange=()=>bankPost({auto:$('bankAuto').checked});
+$('bankOp').onchange=()=>bankPost({op:$('bankOp').value});
+$('bankSend').onclick=async()=>{const r=await fetch('/api/bank/send',{method:'POST'});if(!r.ok){$('bankErr').textContent=await r.text();return}renderBank(await r.json());go()};
+$('bankRetest').onclick=async()=>{const link=$('link').value.trim();if(!link){$('linkErr').textContent=t('needLink');return}reset();
+  const r=await fetch('/api/start',{method:'POST',body:JSON.stringify({link,retest:true,secs:+$('secs').value||8,runs:1})});if(!r.ok){$('bankErr').textContent=await r.text();return}if(A&&A.running)A.running(true);go()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+setInterval(()=>fetch('/api/ping',{method:'POST'}).catch(()=>{}),20000);
+(async()=>{let i={};try{i=await (await fetch('/api/init')).json()}catch(e){}
+  $('ver').textContent=' v'+(i.version||'');$('link').value=localStorage.getItem('ssm-link')||i.link||'';$('ips').value=localStorage.getItem('ssm-ips')||i.ips||'';
+  applyLang();try{renderBank(await (await fetch('/api/bank')).json())}catch(e){}
+  const st=await (await fetch('/api/state')).json();if(st.running||st.started)go();
+  if(lastBank&&lastBank.set&&!lastBank.checked)fetch('/api/bank/check',{method:'POST'}).then(r=>r.json()).then(renderBank).catch(()=>{})})();
+</script>
+</body>
+</html>

@@ -96,21 +96,25 @@ func (r *Runner) scan(n, keep int) []string {
 		go func() {
 			defer wg.Done()
 			for ip := range jobs {
-				if d := tlsRTT(ip, r.L.Port, r.L.SNI); d > 0 {
+				d := tlsRTT(ip, r.L.Port, r.L.SNI)
+				if d > 0 {
 					mu.Lock()
 					hits = append(hits, scanHit{IP: ip, RTT: d})
 					mu.Unlock()
+					r.pg.tlsOK.Add(1)
 				}
+				r.pg.scanned.Add(1)
+				r.tick() // counted when the answer is in, not when it is sent
 			}
 		}()
 	}
+	r.enter("scan")
 	r.plan(len(cands))
 	for _, ip := range cands {
 		r.waitPause()
 		if r.stopped() {
 			break
 		}
-		r.tick()
 		jobs <- ip
 		tried = append(tried, ip)
 	}
@@ -130,6 +134,7 @@ func (r *Runner) scan(n, keep int) []string {
 	// tunnel check of every IP that answered, a few at a time; one more try
 	// when the connection drops, and the reason kept for each one that fails
 	r.note(fmt.Sprintf("checking all %d through the tunnel", len(hits)))
+	r.enter("tunnel")
 	r.plan(len(hits))
 	var good []scanHit
 	why := map[string]string{}
@@ -143,7 +148,7 @@ func (r *Runner) scan(n, keep int) []string {
 		wg.Add(1)
 		sem <- true
 		go func(h scanHit) {
-			defer func() { <-sem; wg.Done(); r.tick() }()
+			defer func() { <-sem; wg.Done(); r.pg.checked.Add(1); r.tick() }()
 			c := Combo{IP: h.IP, Mode: r.L.baseMode(), ALPN: r.L.ALPN}
 			res := run(r.L, c, true)
 			if res.Err != "" && flaky(res.Err) && !r.stopped() {
@@ -154,6 +159,7 @@ func (r *Runner) scan(n, keep int) []string {
 			if res.Err == "" {
 				h.Ping = res.Ping
 				good = append(good, h)
+				r.pg.tunnelOK.Add(1)
 			} else if !r.stopped() {
 				w := errKind(res.Err)
 				why[h.IP] = w

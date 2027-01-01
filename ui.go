@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html
+//go:embed web/index.html web/mobile.html
 var webFS embed.FS
 
 type uiResult struct {
@@ -44,6 +44,7 @@ type uiState struct {
 	Planned int64      `json:"planned"`
 	Paused  bool       `json:"paused,omitempty"`
 	Bank    bankState  `json:"bank"`
+	Prog    *Prog      `json:"prog,omitempty"`
 }
 
 type uiServer struct {
@@ -61,6 +62,8 @@ func (s *uiServer) snapshot(from int) uiState {
 	if s.r != nil {
 		st.Done, st.Planned, st.Paused = s.r.Done.Load(), s.r.Planned.Load(), s.r.paused.Load()
 		st.Percent = s.r.Percent()
+		pg := s.r.prog()
+		st.Prog = &pg
 		if !st.Running && st.Ended > 0 && !s.r.stopped() {
 			st.Percent = 100
 		}
@@ -231,11 +234,17 @@ func serveUI() {
 	s := &uiServer{st: uiState{Version: version}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
+		page := "web/index.html"
+		switch {
+		case r.URL.Path == "/m" || r.URL.Path == "/m/":
+			page = "web/mobile.html"
+		case r.URL.Path != "/":
 			http.NotFound(w, r)
 			return
+		case mobileMode && r.URL.Query().Get("desktop") == "":
+			page = "web/mobile.html"
 		}
-		b, _ := webFS.ReadFile("web/index.html")
+		b, _ := webFS.ReadFile(page)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(b)
@@ -323,6 +332,11 @@ func serveUI() {
 		}
 	}
 	u := "http://" + ln.Addr().String() + "/"
+	if mobileMode {
+		fmt.Println("SixSpeed engine on", u)
+		_ = http.Serve(ln, mux)
+		return
+	}
 	go func() { _ = http.Serve(ln, mux) }()
 	if useWindow && openWindow(u) {
 		// the window was closed

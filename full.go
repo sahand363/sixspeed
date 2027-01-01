@@ -121,6 +121,7 @@ func (r *Runner) full(f *Full, longSecs int) []Combo {
 	}
 
 	r.stage(fmt.Sprintf("[1/2] %d combinations on %s, %d s each", len(list), f.IP, quick))
+	r.enter("full")
 	r.plan(len(list) + min(top, len(list)))
 	testSecs = quick
 	for _, c := range list {
