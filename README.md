@@ -94,3 +94,48 @@ The **Cloudflare ranges** card lists Cloudflare's 15 published IPv4 ranges in or
 into /16 pieces) with how many addresses each has, how many were scanned (scanned-ips.txt) and how many
 worked (clean-ips.txt). Untick a range to keep the scan out of it; **Scan again** lets the scan pick that
 range's addresses again. Stopping a scan no longer marks the addresses it did not reach.
+
+## 0.6.4
+
+- The scan now checks every IP that answered the TLS handshake through the tunnel (was the first 60),
+  8 at a time, with one more try when the connection drops (EOF, timeout, reset). Download tests also
+  get one more try on those errors. Why each IP failed: scan-report.txt.
+- Bank: IPs that answered TLS but failed the tunnel check, or worked but were not download-tested, are sent
+  as `suspects` (on the link's port) so the panel can keep them as "maybe clean" and ask for them again.
+- Bank: when the panel refuses because a VPN is on at send time (or it cannot be reached), results are kept
+  (pending-upload.json), the Send button stays, and they are sent by themselves once the VPN is off.
+  A VPN already on when the test starts is warned about, and those results are never sent.
+
+## 0.6.5
+
+- "Retest bank" also tests the panel's "maybe clean" IPs (SixRay 0.5.11+ `/list` → `suspects`) and sends
+  every result, failures included, so the panel can promote them or drop them after 4 fails.
+- Uploads go in parts of 30 results, so failed tests at the end of a long list are not cut off by the panel.
+- "Send to bank" is there after every finished run (good IPs and suspects together), for when auto-send
+  did not happen. Results the panel already took are not sent again (sent-history.json): it says so.
+
+## 0.6.6
+- A VPN seen on the device no longer blocks sending: sending is always tried and the panel decides
+  (it sees where the request really comes from). If it fails, the reason is shown, results are kept
+  and tried again every 30 seconds.
+- A run that started with a VPN on is not sent by itself, but "Send to bank" sends it (marked vpn).
+
+## 0.6.7
+- Bank files (token, unsent results, sent history) now live in the user's settings folder
+  (%AppData%\SixSpeed), so a new version in another folder keeps the token. An old bank.json next to
+  the program is moved there.
+- The results of the last run are kept (last-run.json) even with no token: add the token later and
+  press Send to bank. They survive a restart, and a new run adds to them until they are sent.
+- After sending it says how many went, by kind: good (and how many were new in the bank), failed,
+  and maybe-clean (and how many new were kept for retest).
+
+## 0.6.8
+- The device's own VPN check could be wrong (an adapter left by a VPN app, an old proxy setting), so
+  runs were marked "VPN" and the panel refused them. Now, when the panel sees an Iranian network, the
+  run is treated as VPN off, and kept runs wrongly marked are sent normally.
+
+## 0.6.9 (needs SixRay 0.5.14+)
+- Sending works with a VPN on: the panel no longer checks where the upload comes from. SixSpeed sends
+  the operator the panel saw at the start of the test (remembered in bank.json as lastOp), or the one
+  picked in the list. If neither is known the panel asks to pick the operator.
+- A test that itself ran through a VPN is sent marked vpn: its IPs only go to the maybe-clean list.

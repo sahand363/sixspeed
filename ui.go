@@ -122,9 +122,20 @@ func (s *uiServer) start(req startReq) error {
 		if !h.CanRetest {
 			return fmt.Errorf("this token may not read the bank")
 		}
-		bankList, err = t.list(bank.opFor(h.Op))
+		var sus []bankItem
+		bankList, sus, err = t.list(bank.opFor(h.Op))
 		if err != nil {
 			return err
+		}
+		seen := map[string]bool{}
+		for _, it := range bankList {
+			seen[it.IP] = true
+		}
+		for _, it := range sus {
+			if !seen[it.IP] {
+				it.Suspect = true
+				bankList = append(bankList, it)
+			}
 		}
 		if len(bankList) == 0 {
 			return fmt.Errorf("the bank has no IPs for your operator yet")
@@ -172,8 +183,17 @@ func (s *uiServer) start(req startReq) error {
 	}
 	s.mu.Unlock()
 
+	bank.set(func(b *bankState) { b.Msg, b.Sent = "", nil })
 	go func() {
 		var top []Combo
+		if on, what := vpnOn(); on && bank.panelSeesIran() {
+			// the device check can be wrong (an adapter left by a VPN app, an old
+			// proxy setting): the panel sees an Iranian network, so it is off.
+			r.note("[bank] the device looked like it had a VPN (" + what + "), but the panel sees an Iranian network: treated as off")
+		} else if on {
+			r.VPNAtStart = what
+			r.note("VPN or proxy is on (" + what + "): if it is really on, the speeds go through it. These results are not sent by themselves; Send to bank still sends them (marked VPN) and the panel decides.")
+		}
 		if bankList != nil {
 			bank.mu.Lock()
 			bank.ref, bank.refKey, bank.st.Sent, bank.st.CanSend = nil, "", nil, false

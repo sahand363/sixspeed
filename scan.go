@@ -120,47 +120,88 @@ func (r *Runner) scan(n, keep int) []string {
 	r.Scanned += len(cands)
 	r.Passed += len(hits)
 	r.note(fmt.Sprintf("%d of %d answered the TLS handshake", len(hits), len(cands)))
-	if lim := max(20, keep*2); len(hits) > lim {
-		hits = hits[:lim]
+	if len(hits) > 800 { // all that answered, up to 800
+		hits = hits[:800]
 	}
 	if len(hits) == 0 || r.stopped() {
 		return nil
 	}
 
-	// tunnel check, a few at a time
+	// tunnel check of every IP that answered, a few at a time; one more try
+	// when the connection drops, and the reason kept for each one that fails
+	r.note(fmt.Sprintf("checking all %d through the tunnel", len(hits)))
+	r.plan(len(hits))
 	var good []scanHit
-	sem := make(chan bool, 4)
+	why := map[string]string{}
+	reasons := map[string]int{}
+	sem := make(chan bool, 8)
 	for i := range hits {
+		r.waitPause()
 		if r.stopped() {
 			break
 		}
 		wg.Add(1)
 		sem <- true
 		go func(h scanHit) {
-			defer func() { <-sem; wg.Done() }()
-			res := run(r.L, Combo{IP: h.IP, Mode: r.L.baseMode(), ALPN: r.L.ALPN}, true)
+			defer func() { <-sem; wg.Done(); r.tick() }()
+			c := Combo{IP: h.IP, Mode: r.L.baseMode(), ALPN: r.L.ALPN}
+			res := run(r.L, c, true)
+			if res.Err != "" && flaky(res.Err) && !r.stopped() {
+				res = run(r.L, c, true)
+			}
+			mu.Lock()
+			defer mu.Unlock()
 			if res.Err == "" {
 				h.Ping = res.Ping
-				mu.Lock()
 				good = append(good, h)
-				mu.Unlock()
+			} else if !r.stopped() {
+				w := errKind(res.Err)
+				why[h.IP] = w
+				reasons[w]++
 			}
 		}(hits[i])
 	}
 	wg.Wait()
 	sort.Slice(good, func(i, j int) bool { return good[i].Ping < good[j].Ping })
 	r.note(fmt.Sprintf("%d of them work through the tunnel", len(good)))
+	if len(reasons) > 0 {
+		var parts []string
+		for k, n := range reasons {
+			parts = append(parts, fmt.Sprintf("%s: %d", k, n))
+		}
+		sort.Strings(parts)
+		r.note("failed the tunnel check (tried twice): " + strings.Join(parts, ", ") + " - see scan-report.txt")
+	}
 	var cl []string
 	for _, h := range good {
 		cl = append(cl, h.IP)
 	}
 	addClean(cl)
+	var rep strings.Builder
+	fmt.Fprintf(&rep, "# SixSpeed %s scan %s: every IP that answered the TLS handshake\n# IP\tTLS ms\tresult\n", version, time.Now().Format("2006-01-02 15:04"))
+	for _, h := range hits {
+		res := "not checked (stopped)"
+		if w, ok := why[h.IP]; ok {
+			res = "FAIL " + w
+			r.Suspects = append(r.Suspects, h.IP)
+		}
+		for _, g := range good {
+			if g.IP == h.IP {
+				res = fmt.Sprintf("OK ping %d ms", g.Ping.Milliseconds())
+			}
+		}
+		fmt.Fprintf(&rep, "%s\t%d\t%s\n", h.IP, h.RTT.Milliseconds(), res)
+	}
+	_ = os.WriteFile(joinPath(exeDir(), "scan-report.txt"), []byte(rep.String()), 0o644)
 
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# SixSpeed %s - clean IPs found %s (tunnel ping)\n", version, time.Now().Format("2006-01-02 15:04"))
 	var out []string
 	for i, h := range good {
 		fmt.Fprintf(&sb, "%s\t# %d ms\n", h.IP, h.Ping.Milliseconds())
+		if i >= keep {
+			r.Suspects = append(r.Suspects, h.IP) // worked, but not download-tested this run
+		}
 		if i < keep {
 			out = append(out, h.IP)
 			r.note(fmt.Sprintf("found %s  (TLS %d ms, ping %d ms)", h.IP, h.RTT.Milliseconds(), h.Ping.Milliseconds()))

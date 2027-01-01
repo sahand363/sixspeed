@@ -35,7 +35,7 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-var version = "0.6.3"
+var version = "0.6.9"
 
 // ---------- link ----------
 
@@ -610,8 +610,40 @@ type Runner struct {
 	// progress and pause
 	Done, Planned   atomic.Int64
 	paused          atomic.Bool
-	Lost            bool // the tunnel stopped answering and did not come back
-	Scanned, Passed int  // random IPs scanned, how many answered (for the bank)
+	Lost            bool     // the tunnel stopped answering and did not come back
+	Scanned, Passed int      // random IPs scanned, how many answered (for the bank)
+	Suspects        []string // answered TLS but failed the tunnel check (for the bank)
+	VPNAtStart      string   // a VPN or proxy was on when the run started
+}
+
+// flaky: errors worth one more try (the connection dropped, nothing proven about the IP)
+func flaky(e string) bool {
+	e = strings.ToLower(e)
+	for _, k := range []string{"eof", "timeout", "deadline", "reset", "broken pipe", "closed"} {
+		if strings.Contains(e, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// errKind: a few words for the log
+func errKind(e string) string {
+	l := strings.ToLower(e)
+	switch {
+	case strings.Contains(l, "eof"):
+		return "EOF (connection closed)"
+	case strings.Contains(l, "timeout"), strings.Contains(l, "deadline"):
+		return "timeout"
+	case strings.Contains(l, "reset"):
+		return "connection reset"
+	case strings.Contains(l, "refused"):
+		return "connection refused"
+	}
+	if len(e) > 60 {
+		e = e[:60]
+	}
+	return e
 }
 
 func (r *Runner) stopped() bool { return r.stop.Load() }
@@ -665,6 +697,9 @@ func (r *Runner) test(c Combo) Combo {
 	r.count++
 	fmt.Fprintf(r.out, "  #%-3d %-16s %-55s ", r.count, c.IP, c.desc())
 	res := run(r.L, c, false)
+	if res.Err != "" && flaky(res.Err) && !r.stopped() {
+		res = run(r.L, c, false) // one more try: EOF or timeout is often the line, not the IP
+	}
 	// with -runs N the speed is the average of the runs that worked
 	ok, sum := 0, 0.0
 	if res.Err == "" {

@@ -46,7 +46,7 @@ func TestBankTokenAndPin(t *testing.T) {
 	if err != nil || hl.Op != "mci" || !hl.CanRetest {
 		t.Fatalf("hello %+v %v", hl, err)
 	}
-	l, err := tk.list("mci")
+	l, _, err := tk.list("mci")
 	if err != nil || len(l) != 1 || l[0].Port != 2053 {
 		t.Fatalf("list %+v %v", l, err)
 	}

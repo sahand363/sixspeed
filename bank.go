@@ -41,14 +41,37 @@ type bankConfig struct {
 	Token string `json:"token"`
 	Op    string `json:"op"`   // operator the user picked ("" = what the panel sees)
 	Auto  bool   `json:"auto"` // send after every run
+	// LastOp: the operator the panel last saw from an Iranian network, sent
+	// when the upload goes through a VPN (the panel then cannot tell)
+	LastOp string `json:"lastOp,omitempty"`
 }
 
-func bankPath() string { return joinPath(exeDir(), "bank.json") }
+// bankDir: the bank files live in the user's settings folder
+// (%AppData%\SixSpeed on Windows), so a new version unzipped into another
+// folder keeps the token, the unsent results and the sent history.
+func bankDir() string {
+	if exeDirOverride == "" {
+		if d, err := os.UserConfigDir(); err == nil {
+			d = joinPath(d, "SixSpeed")
+			if os.MkdirAll(d, 0o700) == nil {
+				return d
+			}
+		}
+	}
+	return exeDir()
+}
+
+func bankPath() string { return joinPath(bankDir(), "bank.json") }
 
 func loadBank() bankConfig {
 	c := bankConfig{Auto: true}
 	if b, err := os.ReadFile(bankPath()); err == nil {
 		_ = json.Unmarshal(b, &c)
+	} else if b, err := os.ReadFile(joinPath(exeDir(), "bank.json")); err == nil {
+		// older versions kept it next to the program: move it over
+		if json.Unmarshal(b, &c) == nil {
+			_ = saveBank(c)
+		}
 	}
 	return c
 }
@@ -139,9 +162,9 @@ func (t *bankToken) do(method, path string, body any, out any) error {
 		_ = json.Unmarshal(data, &e)
 		msg := map[int]string{
 			401: "token not valid (revoked or wrong)",
-			403: "the panel did not see an Iranian network (VPN or proxy on?)",
+			403: "the panel refused: it did not see an Iranian network (a VPN or proxy may still be on)",
 			404: "upload address not found (old token?)",
-			422: "VPN is on: turn it off and run the test again",
+			422: "the panel refused: a VPN was on during the test; run the test again with the VPN off",
 			429: "upload limit reached (try later or tomorrow)",
 		}[resp.StatusCode]
 		if e.Error != "" {
@@ -174,19 +197,24 @@ func (t *bankToken) hello(op string) (*bankHello, error) {
 }
 
 type bankItem struct {
-	IP     string  `json:"ip"`
-	Port   int     `json:"port"`
-	Mbps   float64 `json:"mbps"`
-	PingMs float64 `json:"pingMs"`
+	IP      string  `json:"ip"`
+	Port    int     `json:"port"`
+	Mbps    float64 `json:"mbps"`
+	PingMs  float64 `json:"pingMs"`
+	Suspect bool    `json:"-"` // from the "maybe clean" list
 }
 
-func (t *bankToken) list(op string) ([]bankItem, error) {
+// list: the bank's best IPs, and (panel 0.5.11+) the "maybe clean" ones
+// to test again; failed tests of those are sent too so the panel can drop
+// them after 4 fails.
+func (t *bankToken) list(op string) ([]bankItem, []bankItem, error) {
 	var l struct {
-		Op  string     `json:"op"`
-		IPs []bankItem `json:"ips"`
+		Op       string     `json:"op"`
+		IPs      []bankItem `json:"ips"`
+		Suspects []bankItem `json:"suspects"`
 	}
 	err := t.do("GET", "/list?op="+url.QueryEscape(op), nil, &l)
-	return l.IPs, err
+	return l.IPs, l.Suspects, err
 }
 
 type bankResult struct {
@@ -242,23 +270,65 @@ type bankUpload struct {
 	Passed  int          `json:"passed"`
 	Ref     *bankResult  `json:"ref,omitempty"`
 	Results []bankResult `json:"results"`
+	// since 0.6.4: IPs that answered the TLS handshake but failed the tunnel
+	// check twice, or worked but were not download-tested; on the link's port.
+	// The panel keeps them as "maybe clean" and asks for them again in /list.
+	Port     int      `json:"port,omitempty"`
+	Suspects []string `json:"suspects,omitempty"`
 }
 
 type bankOutcome struct {
-	OK         bool   `json:"ok"`
-	Op         string `json:"op"`
-	Session    string `json:"session"`
-	Count      int    `json:"count"`
-	Added      int    `json:"added"`
-	Pending    int    `json:"pending"`
-	Weak       bool   `json:"weak"`
-	Suspicious bool   `json:"suspicious"`
+	OK          bool   `json:"ok"`
+	Op          string `json:"op"`
+	Session     string `json:"session"`
+	Count       int    `json:"count"`
+	Added       int    `json:"added"`
+	Pending     int    `json:"pending"`
+	Weak        bool   `json:"weak"`
+	Suspicious  bool   `json:"suspicious"`
+	NewSuspects int    `json:"suspects"` // panel 0.5.11+: new "maybe clean" IPs it kept
+	// filled by SixSpeed (what was sent, by kind)
+	Good    int `json:"good"`
+	Failed  int `json:"failed"`
+	SusSent int `json:"susSent"`
+	// panel 0.5.14+: a run marked vpn goes to the maybe-clean list only
+	VPN           bool `json:"vpn"`
+	VPNAsSuspects int  `json:"vpnAsSuspects"`
 }
 
+// upload sends the results in parts of 30 (the panel keeps at most 30 per
+// upload), so failed tests at the end of a long list are not cut off.
 func (t *bankToken) upload(u *bankUpload) (*bankOutcome, error) {
-	var o bankOutcome
-	err := t.do("POST", "/upload", u, &o)
-	return &o, err
+	const part = 30
+	var all bankOutcome
+	res := u.Results
+	for i := 0; i == 0 || i < len(res); i += part {
+		p := *u
+		p.Results = res[i:min(i+part, len(res))]
+		if i > 0 {
+			p.Ref, p.Scanned, p.Passed, p.Suspects = nil, 0, 0, nil
+		}
+		var o bankOutcome
+		if err := t.do("POST", "/upload", &p, &o); err != nil {
+			if i > 0 { // the first part went in: drop what was sent from the kept upload
+				u.Results = res[i:]
+				u.Ref, u.Scanned, u.Passed, u.Suspects = nil, 0, 0, nil
+			}
+			return &all, err
+		}
+		if i == 0 {
+			all = o
+		} else {
+			all.Count += o.Count
+			all.Added += o.Added
+			all.Pending += o.Pending
+			all.NewSuspects += o.NewSuspects
+			all.VPNAsSuspects += o.VPNAsSuspects
+			all.Weak = all.Weak || o.Weak
+			all.Suspicious = all.Suspicious || o.Suspicious
+		}
+	}
+	return &all, nil
 }
 
 // bankResults: one row per IP and port, its best working test; ok=false
